@@ -2,6 +2,9 @@
 
 ## HDMF 6.3.0 (December 16, 2026)
 
+### Enhancements
+- Added a `linkml` optional dependency group providing `linkml-runtime`, and hand-authored LinkML translations of a minimal `hdmf-common` test namespace (`base.yaml` and `sparse.yaml`) under `tests/unit/linkml_tests/fixtures/`. These are the fixtures the forthcoming LinkML reader and writer are tested against. @rly [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
+
 ### Fixed
 - Fixed `Pandas4Warning` deprecation warnings with pandas 3.1 from passing `inplace` to `DataFrame.set_index`, `reset_index` and `drop` in `AlignedDynamicTable`, `drop_id_columns` and `HERD.to_dataframe`. @oruebel [#1631](https://github.com/hdmf-dev/hdmf/pull/1631)
 - Fixed `HDF5IO.read_builder` failing to read scalar object references to datasets or groups. Scalar references now use the common reference resolver and preserve the object-reference dtype. @CAOShurong [#1599](https://github.com/hdmf-dev/hdmf/pull/1599)
