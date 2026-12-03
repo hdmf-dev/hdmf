@@ -1103,6 +1103,12 @@ class HDF5IO(HDMFIO):
         ):
             options['io_settings']['maxshape'] = matched_spec_shape
 
+        # HDF5 cannot use chunks larger than fixed dataset dimensions. Preserve the
+        # source tiling where possible, leaving empty arrays and scalars to the backend.
+        if (export_source is not None and 'chunks' not in options['io_settings']
+                and is_zarr_array(data) and data.shape and all(data.shape)):
+            options['io_settings']['chunks'] = tuple(min(chunk, size) for chunk, size in zip(data.chunks, data.shape))
+
         # Ensure chunking is explicitly enabled when maxshape requires it, so that
         # compute_default_chunk_shape can replace it with appropriately-sized chunks later.
         if 'maxshape' in options['io_settings'] and 'chunks' not in options['io_settings']:
