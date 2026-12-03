@@ -3,7 +3,7 @@
 ## HDMF 6.3.0 (Upcoming)
 
 ### Fixed
-- Preserve compatible Zarr chunk sizes when exporting arrays to HDF5.
+- Preserved compatible Zarr chunk sizes when exporting arrays to HDF5.
 - Fixed an absent optional named link being filled, on read, with the targets of other links in the group whose type matched the link's `target_type`. Since subtypes started matching (#1481), this assigned a list of every link in the group and raised `ConstructError`. Matching links by type now applies only to unnamed link specs. @bendichter [#1598](https://github.com/hdmf-dev/hdmf/pull/1598)
 - Updated `pypa/gh-action-pypi-publish` to 1.14.3 to fix a certificate trust bundle vulnerability. @h-mayorquin [#1615](https://github.com/hdmf-dev/hdmf/pull/1615)
 - Fixed Linux CI jobs failing to build `numcodecs` on Python 3.14 by pinning affected runners to Ubuntu 24.04. @h-mayorquin [#1614](https://github.com/hdmf-dev/hdmf/pull/1614)
