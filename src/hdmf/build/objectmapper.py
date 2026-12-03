@@ -700,7 +700,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
             spec_dt = self.__get_data_type(spec)
             if spec_dt is not None:
                 try:
-                    attr_val = self.__filter_by_spec_dt(attr_val, spec_dt, manager)
+                    attr_val = self.__filter_by_spec_dt(attr_val, spec_dt, manager, container, spec.path)
                 except ValueError as e:
                     msg = ("%s '%s' attribute '%s' has unexpected type."
                             % (container.__class__.__name__, container.name, attr_name))
@@ -775,7 +775,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
                         ret = value.__class__(**params)
         return ret
 
-    def __filter_by_spec_dt(self, attr_value, spec_dt, build_manager):
+    def __filter_by_spec_dt(self, attr_value, spec_dt, build_manager, container, spec_path):
         """Return a list of containers that match the spec data type.
 
         If attr_value is a container that does not match the spec data type, then None is returned.
@@ -788,6 +788,16 @@ class ObjectMapper(metaclass=ExtenderMeta):
         Return None, an AbstractContainer, or a list of AbstractContainers
         """
         if isinstance(attr_value, AbstractContainer):
+            cls = type(attr_value)
+            type_map = build_manager.type_map
+            explicitly_registered = isinstance(cls.__dict__.get('namespace'), str)
+            namespace, _ = type_map.get_container_cls_dt(cls, inherit=not explicitly_registered)
+            if namespace is None:
+                raise ContainerConfigurationError(
+                    f"{type(container).__name__} '{container.name}' at '{spec_path}' contains "
+                    f"{cls.__name__} '{attr_value.name}', which is not registered in the TypeMap. "
+                    "Register the container type before creating the I/O manager."
+                )
             if build_manager.is_sub_data_type(attr_value, spec_dt):
                 return attr_value
             else:
@@ -802,7 +812,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
             ret = []
             # NOTE: this will test collections of non-containers element-wise (e.g. lists of lists of ints)
             for c in attr_values:
-                if self.__filter_by_spec_dt(c, spec_dt, build_manager) is not None:
+                if self.__filter_by_spec_dt(c, spec_dt, build_manager, container, spec_path) is not None:
                     ret.append(c)
             if len(ret) == 0:
                 ret = None
