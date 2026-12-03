@@ -774,15 +774,17 @@ class TypeMap:
         namespace, data_type = self.get_container_cls_dt(container_cls)
         return namespace, data_type
 
-    def get_container_cls_dt(self, cls, *, inherit=True):
+    def get_container_cls_dt(self, cls, *, strict=False):
         def_ret = (None, None)
-        if not inherit:
-            return self.__container_cls_to_ns_dt.get(cls, def_ret)
         for _cls in cls.__mro__:  # pragma: no branch
             ret = self.__container_cls_to_ns_dt.get(_cls, def_ret)
             if ret is not def_ret:
                 return ret
-        return ret
+            if strict and isinstance(_cls.__dict__.get('namespace'), str):
+                # A type registered in another TypeMap must not be treated
+                # as one of its ancestors in this TypeMap.
+                break
+        return def_ret
 
     @docval({'name': 'namespace', 'type': str,
              'doc': 'the namespace to get the container classes for', 'default': None})

@@ -16,7 +16,7 @@ from .warnings import (MissingRequiredBuildWarning, DtypeConversionWarning, Inco
                        IncorrectDatasetShapeBuildWarning)
 from hdmf.backends.hdf5.h5_utils import H5DataIO
 
-from ..container import AbstractContainer, Data
+from ..container import AbstractContainer, Container, Data
 from ..term_set import TermSetWrapper
 from ..data_utils import DataIO, AbstractDataChunkIterator
 from ..utils import _is_collection, _get_length, _unwrap_scalar
@@ -700,7 +700,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
             spec_dt = self.__get_data_type(spec)
             if spec_dt is not None:
                 try:
-                    attr_val = self.__filter_by_spec_dt(attr_val, spec_dt, manager, container, spec.path)
+                    attr_val = self.__filter_by_spec_dt(attr_val, spec_dt, manager, container, spec)
                 except ValueError as e:
                     msg = ("%s '%s' attribute '%s' has unexpected type."
                             % (container.__class__.__name__, container.name, attr_name))
@@ -775,7 +775,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
                         ret = value.__class__(**params)
         return ret
 
-    def __filter_by_spec_dt(self, attr_value, spec_dt, build_manager, container, spec_path):
+    def __filter_by_spec_dt(self, attr_value, spec_dt, build_manager, container, spec):
         """Return a list of containers that match the spec data type.
 
         If attr_value is a container that does not match the spec data type, then None is returned.
@@ -790,13 +790,21 @@ class ObjectMapper(metaclass=ExtenderMeta):
         if isinstance(attr_value, AbstractContainer):
             cls = type(attr_value)
             type_map = build_manager.type_map
-            explicitly_registered = isinstance(cls.__dict__.get('namespace'), str)
-            namespace, _ = type_map.get_container_cls_dt(cls, inherit=not explicitly_registered)
-            if namespace is None:
+            namespace, data_type = type_map.get_container_cls_dt(cls, strict=True)
+            base_cls = Data if isinstance(attr_value, Data) else Container
+            base_mapping = type_map.get_container_cls_dt(base_cls)
+            mapped_as_generic = (
+                cls is not base_cls and (namespace, data_type) == base_mapping and spec_dt not in ("Container", "Data")
+            )
+            if namespace is None or mapped_as_generic:
+                if isinstance(spec, LinkSpec) and spec.name is None:
+                    spec_path = f"{spec.parent.path}/{spec.target_type}" if spec.parent else spec.target_type
+                else:
+                    spec_path = spec.path
                 raise ContainerConfigurationError(
                     f"{type(container).__name__} '{container.name}' at '{spec_path}' contains "
                     f"{cls.__name__} '{attr_value.name}', which is not registered in the TypeMap. "
-                    "Register the container type before creating the I/O manager."
+                    "Load its namespace and register the container type in the active TypeMap."
                 )
             if build_manager.is_sub_data_type(attr_value, spec_dt):
                 return attr_value
@@ -812,7 +820,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
             ret = []
             # NOTE: this will test collections of non-containers element-wise (e.g. lists of lists of ints)
             for c in attr_values:
-                if self.__filter_by_spec_dt(c, spec_dt, build_manager, container, spec_path) is not None:
+                if self.__filter_by_spec_dt(c, spec_dt, build_manager, container, spec) is not None:
                     ret.append(c)
             if len(ret) == 0:
                 ret = None
