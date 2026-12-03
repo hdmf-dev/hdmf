@@ -58,7 +58,10 @@ class VectorData(Data):
     def __init__(self, **kwargs):
         description, dtype = popargs('description', 'dtype', kwargs)
         if dtype is not None:
-            kwargs['data'] = np.asarray(kwargs['data'], dtype=dtype)
+            data = kwargs['data']
+            if isinstance(data, (DataIO, AbstractDataChunkIterator, TermSetWrapper)):
+                raise TypeError("Set the dtype on the wrapped data before constructing VectorData.")
+            kwargs['data'] = np.asarray(data, dtype=dtype)
         super().__init__(**kwargs)
         self.description = description
 

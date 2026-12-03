@@ -1398,6 +1398,39 @@ class TestEmptyDynamicTableRoundTrip(H5RoundTripMixin, TestCase):
 
 
 @unittest.skipIf(not NUMPY_2, "StringDType requires numpy 2.0+")
+class TestExplicitColumnDType(TestCase):
+
+    def test_initial_dtype(self):
+        data = VectorData(name="test", description="test", data=[1, 2], dtype="int16")
+        self.assertEqual(data.data.dtype, np.dtype("int16"))
+        np.testing.assert_array_equal(data.data, [1, 2])
+
+    def test_wrapped_data_is_not_coerced(self):
+        data = H5DataIO(np.empty(0, dtype=np.int16))
+        self.assertIs(VectorData(name="test", description="test", data=data).data, data)
+        with self.assertRaisesRegex(TypeError, "Set the dtype on the wrapped data"):
+            VectorData(name="test", description="test", data=data, dtype="int16")
+
+    def test_roundtrip_empty_columns(self):
+        table = DynamicTable(name="test", description="test")
+        table.add_column(name="integer", description="integer", dtype="int16")
+        table.add_column(name="ragged", description="ragged", dtype="float32", index=True)
+        table.add_column(name="strings", description="strings", dtype=str, index=2)
+        path = get_temp_filepath()
+        self.addCleanup(remove_test_file, path)
+
+        with HDF5IO(path, mode="w", manager=get_manager()) as io:
+            io.write(table)
+        with HDF5IO(path, mode="r", manager=get_manager()) as io:
+            loaded = io.read()
+            self.assertEqual(loaded.colnames, ("integer", "ragged", "strings"))
+            self.assertEqual(len(loaded), 0)
+            self.assertEqual(loaded["integer"].data.dtype, np.dtype("int16"))
+            self.assertEqual(loaded["ragged"].target.data.dtype, np.dtype("float32"))
+            self.assertIsInstance(loaded["strings"].target, VectorIndex)
+            self.assertEqual(h5py.check_string_dtype(io._file["strings"].dtype).encoding, "utf-8")
+
+
 class TestStringDTypeColumnRoundTrip(H5RoundTripMixin, TestCase):
     """Test roundtripping a DynamicTable with a column of numpy variable-length strings (StringDType)."""
 
