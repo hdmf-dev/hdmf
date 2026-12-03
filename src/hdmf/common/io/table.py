@@ -17,12 +17,6 @@ class DynamicTableMap(ObjectMapper):
         meanings_table_spec = meanings_tables_group.get_data_type('MeaningsTable')
         self.map_spec('meanings_tables', meanings_table_spec)
 
-    @ObjectMapper.object_attr('colnames')
-    def attr_columns(self, container, manager):
-        if all(not col for col in container.columns):
-            return tuple()
-        return container.colnames
-
     @docval({"name": "spec", "type": Spec, "doc": "the spec to get the attribute value for"},
             {"name": "container", "type": DynamicTable, "doc": "the container to get the attribute value from"},
             {"name": "manager", "type": BuildManager, "doc": "the BuildManager used for managing this build"},
