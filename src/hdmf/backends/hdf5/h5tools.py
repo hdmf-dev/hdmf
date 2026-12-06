@@ -1082,7 +1082,7 @@ class HDF5IO(HDMFIO):
         dataio = None
         options = dict()  # dict with additional
         if isinstance(data, H5DataIO):
-            options['io_settings'] = data.io_settings
+            options['io_settings'] = dict(data.io_settings)
             dataio = data
             link_data = data.link_data
             data = data.data
@@ -1102,6 +1102,17 @@ class HDF5IO(HDMFIO):
             and any(self.manager.is_sub_data_type(builder, dt) for dt in expandable)
         ):
             options['io_settings']['maxshape'] = matched_spec_shape
+
+        # Preserve the source tiling during export. Finite HDF5 dimensions
+        # constrain the chunk size, while unlimited dimensions need no clipping.
+        if (export_source is not None and 'chunks' not in options['io_settings']
+                and is_zarr_array(data) and data.shape):
+            limits = options['io_settings'].get('maxshape') or data.shape
+            if all(limit != 0 for limit in limits):
+                options['io_settings']['chunks'] = tuple(
+                    chunk if limit is None else min(chunk, limit)
+                    for chunk, limit in zip(data.chunks, limits)
+                )
 
         # Ensure chunking is explicitly enabled when maxshape requires it, so that
         # compute_default_chunk_shape can replace it with appropriately-sized chunks later.

@@ -3747,6 +3747,55 @@ class TestWriteHDF5withZarrInput(TestCase):
         if os.path.exists(self.zarr_path):
             shutil.rmtree(self.zarr_path)
 
+    def test_export_preserves_zarr_chunks(self):
+        try:
+            from hdmf_zarr import ZarrDataIO, ZarrIO
+        except ImportError:
+            self.skipTest("hdmf_zarr is not installed")
+
+        values = np.arange(10000)
+        table = DynamicTable(name="data", description="synthetic export", id=values)
+        matrix = np.column_stack((values, values + 1))
+        table.add_column(name="series", description="series", data=ZarrDataIO(values, chunks=(1000,)))
+        table.add_column(name="matrix", description="matrix", data=ZarrDataIO(matrix, chunks=(500, 1)))
+        table.add_column(name="override", description="override", data=ZarrDataIO(values, chunks=(1000,)))
+        with ZarrIO(path=self.zarr_path, manager=get_manager(), mode="w") as source:
+            source.write(table)
+
+        with ZarrIO(path=self.zarr_path, manager=get_manager(), mode="r") as source:
+            read = source.read()
+            read["override"].transform(lambda array: np.asarray(array))
+            read["override"].set_data_io(H5DataIO, {"chunks": (250,)})
+            with HDF5IO(self.path, manager=get_manager(), mode="w") as destination:
+                destination.export(src_io=source, container=read, write_args={"link_data": False})
+
+        with File(self.path) as written:
+            self.assertEqual(written["series"].chunks, (1000,))
+            self.assertEqual(written["matrix"].chunks, (500, 1))
+            self.assertEqual(written["override"].chunks, (250,))
+            npt.assert_array_equal(written["series"][:], values)
+            npt.assert_array_equal(written["matrix"][:], matrix)
+            npt.assert_array_equal(written["override"][:], values)
+
+    def test_export_zarr_chunk_dimension_limits(self):
+        with HDF5IO(self.path, manager=get_manager(), mode="w") as destination:
+            for name, shape, chunks, expected, expandable in (
+                ("oversized", (10,), (20,), (10,), ()),
+                ("expandable", (10,), (20,), (20,), ("VectorData",)),
+                ("empty_expandable", (0,), (20,), (20,), ("VectorData",)),
+                ("scalar", (), (), None, ()),
+            ):
+                with self.subTest(name):
+                    data = zarr.zeros(shape, chunks=chunks, dtype="int64")
+                    builder = DatasetBuilder(
+                        name, data, dtype="int64", matched_spec_shape=(None,) if expandable else None,
+                        attributes={"namespace": "hdmf-common", "data_type": "VectorData"},
+                    )
+                    destination.write_dataset(destination._file, builder, export_source=self.zarr_path,
+                                              link_data=False, expandable=expandable)
+                    self.assertEqual(destination._file[name].chunks, expected)
+                    self.assertEqual(destination._file[name].shape, shape)
+
     def test_roundtrip_basic(self):
         # Setup all the data we need
         zarr.save(self.zarr_path, np.arange(50))
