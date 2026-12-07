@@ -52,9 +52,16 @@ class VectorData(Data):
             {'name': 'description', 'type': str, 'doc': 'a description for this column'},
             {'name': 'data', 'type': ('array_data', 'data'),
              'doc': 'a dataset where the first dimension is a concatenation of multiple vectors', 'default': list()},
+            {'name': 'dtype', 'type': None, 'doc': 'NumPy dtype to use for the initial data, including empty columns',
+             'default': None},
             allow_positional=AllowPositional.WARNING)
     def __init__(self, **kwargs):
-        description = popargs('description', kwargs)
+        description, dtype = popargs('description', 'dtype', kwargs)
+        if dtype is not None:
+            data = kwargs['data']
+            if isinstance(data, (DataIO, AbstractDataChunkIterator, TermSetWrapper)):
+                raise TypeError("Set the dtype on the wrapped data before constructing VectorData.")
+            kwargs['data'] = np.asarray(data, dtype=dtype)
         super().__init__(**kwargs)
         self.description = description
 
@@ -936,6 +943,9 @@ class DynamicTable(Container):
         If data is provided, it must contain the same number of rows as the current state of the table.
 
         Extra keyword arguments will be passed to the constructor of the column class ("col_cls").
+        For the default VectorData class, pass a NumPy dtype as ``dtype`` to specify the
+        column's initial data type, including when there are no values to infer it from.
+        For indexed columns, the dtype applies to the values in the column, not its VectorIndex.
 
         :raises ValueError: if the column has already been added to the table
         """
@@ -1057,6 +1067,8 @@ class DynamicTable(Container):
 
         # Add index if it's been specified
         if index is not False:
+            # A typed empty column must also have typed indexes for serialization.
+            empty_index = np.empty(0, dtype=np.uint8) if isinstance(col.data, np.ndarray) else []
             if isinstance(index, VectorIndex):
                 col_index = index
                 self.__add_column_index_helper(col_index)
@@ -1064,7 +1076,7 @@ class DynamicTable(Container):
                 # create empty index for empty column
                 if create_vector_index is None:
                     assert len(col) == 0, ValueError("cannot pass empty index with non-empty data to index")
-                    col_index = VectorIndex(name=name + "_index", data=list(), target=col)
+                    col_index = VectorIndex(name=name + "_index", data=empty_index.copy(), target=col)
                 # create single-level VectorIndex from the data based on the create_vector_index we computed earlier
                 else:
                     col_index = VectorIndex(name=name + "_index", data=create_vector_index[0], target=col)
@@ -1077,7 +1089,7 @@ class DynamicTable(Container):
                     index_name = name
                     for i in range(index):
                         index_name = index_name + "_index"
-                        col_index = VectorIndex(name=index_name, data=list(), target=col)
+                        col_index = VectorIndex(name=index_name, data=empty_index.copy(), target=col)
                         self.__add_column_index_helper(col_index)
                         if i < index - 1:
                             columns.insert(0, col_index)
