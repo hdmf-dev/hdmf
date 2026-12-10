@@ -3,7 +3,7 @@
 ## HDMF 6.3.0 (Upcoming)
 
 ### Fixed
-- Fixed reading a link that the file stores under a different name than its named link spec, e.g., the camera link of `PoseEstimation` in files written with ndx-pose < 0.4.0. Since #1598, such a link was left unset. It is now used if it is the only link in the group that matches the spec's `target_type` and no other link spec claims it. @oruebel [#PRNUM](https://github.com/hdmf-dev/hdmf/pull/PRNUM)
+- Fixed reading a link that the file stores under a different name than its named link spec, e.g., the camera link of `PoseEstimation` in files written with ndx-pose < 0.4.0. Since #1598, such a link was left unset. It is now used if it is the only link in the group that matches the spec's `target_type` and no other link spec claims it. @oruebel [#1627](https://github.com/hdmf-dev/hdmf/pull/1627)
 - Fixed an absent optional named link being filled, on read, with the targets of other links in the group whose type matched the link's `target_type`. Since subtypes started matching (#1481), this assigned a list of every link in the group and raised `ConstructError`. Matching links by type now applies only to unnamed link specs. @bendichter [#1598](https://github.com/hdmf-dev/hdmf/pull/1598)
 - Updated `pypa/gh-action-pypi-publish` to 1.14.3 to fix a certificate trust bundle vulnerability. @h-mayorquin [#1615](https://github.com/hdmf-dev/hdmf/pull/1615)
 - Fixed Linux CI jobs failing to build `numcodecs` on Python 3.14 by pinning affected runners to Ubuntu 24.04. @h-mayorquin [#1614](https://github.com/hdmf-dev/hdmf/pull/1614)
