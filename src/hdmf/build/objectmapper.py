@@ -1465,15 +1465,20 @@ class ObjectMapper(metaclass=ExtenderMeta):
                     groups[link_builder.name] = target
                 self.__index_link_target(link_dt, target, manager)
             # now assign links to their respective specification
+            named_link_names = {s.name for s in spec.links if s.name is not None}
+            unnamed_target_types = {s.target_type for s in spec.links if s.name is None}
             consumed_link_names = set()
             for subspec in spec.links:
-                if subspec.name is not None and subspec.name in links:
-                    ret[subspec] = manager.construct(links[subspec.name].builder)
-                    consumed_link_names.add(subspec.name)
-                elif subspec.name is None:
+                if subspec.name is None:
                     sub_builder = link_dt.get(subspec.target_type)
                     if sub_builder is not None:
                         ret[subspec] = self.__flatten(sub_builder, subspec, manager)
+                else:
+                    link_builder = self.__get_named_link(links, subspec, named_link_names, unnamed_target_types,
+                                                         manager)
+                    if link_builder is not None:
+                        ret[subspec] = manager.construct(link_builder.builder)
+                        consumed_link_names.add(link_builder.name)
             # remove named links already resolved above so they are not also
             # picked up by generic data-type matching in __get_sub_builders
             for name in consumed_link_names:
@@ -1494,6 +1499,36 @@ class ObjectMapper(metaclass=ExtenderMeta):
             data_spec = builder.matched_spec or spec
             ret[spec] = self.__parse_if_datetime(self.__check_ref_resolver(builder.data), data_spec)
         return ret
+
+    def __get_named_link(self, links, subspec, named_link_names, unnamed_target_types, manager):
+        """Get the link builder for a named link spec, or None if the group has no link for it.
+
+        Files written before a link spec was given a name may store the link under another name, e.g., the
+        name of its target (ndx-pose < 0.4.0, see #1626). If the group has no link with the name of the spec,
+        a link in the group is a candidate if its target matches the ``target_type`` of the spec, its name is
+        not the name of another link spec, and no unnamed link spec matches its target. The candidate is used
+        only if it is the only one. Otherwise the named link is left unset, since filling it with the targets
+        of several links is ambiguous (#1595).
+        """
+        if subspec.name in links:
+            return links[subspec.name]
+        candidates = list()
+        for link_builder in links.values():
+            if link_builder.name in named_link_names:
+                continue
+            target = link_builder.builder
+            dt = manager.get_builder_dt(target)
+            ns = manager.get_builder_ns(target)
+            if dt is None or ns is None:
+                continue
+            target_types = set(manager.namespace_catalog.get_hierarchy(ns, dt))
+            if subspec.target_type in target_types and not (target_types & unnamed_target_types):
+                candidates.append(link_builder)
+        if len(candidates) == 1:
+            self.logger.debug("    Using link '%s' for named link '%s', which is absent from the group"
+                              % (candidates[0].name, subspec.name))
+            return candidates[0]
+        return None
 
     @staticmethod
     def __index_link_target(link_dt, target, manager):
