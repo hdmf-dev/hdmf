@@ -28,7 +28,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: ubuntu-24.04  , opt_req: true }
+          - { os: ubuntu-latest , opt_req: true }
           - { os: ubuntu-latest , opt_req: false }
           - { os: windows-latest, opt_req: false }
           - { os: macos-latest  , opt_req: false }
@@ -44,7 +44,7 @@ jobs:
           fetch-depth: 0  # tags are required to determine the version
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ env.PYTHON }}
 

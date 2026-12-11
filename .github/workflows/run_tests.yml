@@ -27,14 +27,12 @@ jobs:
           # NOTE config below with "upload-wheels: true" specifies that wheels should be uploaded as an artifact
           - { name: linux-python3.10-minimum             , test-tox-env: pytest-py310-minimum           , python-ver: "3.10", os: ubuntu-latest }
           - { name: linux-python3.14-upgraded            , test-tox-env: pytest-py314-upgraded          , python-ver: "3.14", os: ubuntu-latest }
-          - { name: linux-python3.14-upgraded-optional   , test-tox-env: pytest-py314-upgraded-optional , python-ver: "3.14", os: ubuntu-24.04  , upload-wheels: true }
+          - { name: linux-python3.14-upgraded-optional   , test-tox-env: pytest-py314-upgraded-optional , python-ver: "3.14", os: ubuntu-latest , upload-wheels: true }
           - { name: windows-python3.10-minimum           , test-tox-env: pytest-py310-minimum           , python-ver: "3.10", os: windows-latest }
           - { name: windows-python3.14-upgraded-optional , test-tox-env: pytest-py314-upgraded-optional , python-ver: "3.14", os: windows-latest }
           - { name: macos-python3.10-minimum             , test-tox-env: pytest-py310-minimum           , python-ver: "3.10", os: macos-15-intel }
           - { name: macos-python3.14-upgraded            , test-tox-env: pytest-py314-upgraded          , python-ver: "3.14", os: macos-latest }
-          # No prebuilt wheels for numcodecs==0.15.1 for Python 3.14 on PyPI and cannot build numcodecs == 0.15.1 on macos-latest
-          # So optional requirements testing on macos-latest (arm64) is disabled. See https://github.com/hdmf-dev/hdmf/pull/1367
-          - { name: macos-python3.13-upgraded-optional   , test-tox-env: pytest-py313-upgraded-optional , python-ver: "3.13", os: macos-latest }
+          - { name: macos-python3.14-upgraded-optional   , test-tox-env: pytest-py314-upgraded-optional , python-ver: "3.14", os: macos-latest }
     steps:
       - name: Checkout repo with submodules
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -67,7 +65,7 @@ jobs:
 
       - name: Upload distribution as a workspace artifact
         if: ${{ matrix.upload-wheels }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: distributions
           path: dist
@@ -86,7 +84,7 @@ jobs:
       matrix:
         include:
           - { name: linux-gallery-python3.10-minimum             , test-tox-env: gallery-py310-minimum           , python-ver: "3.10", os: ubuntu-latest }
-          - { name: linux-gallery-python3.14-upgraded-optional   , test-tox-env: gallery-py314-upgraded-optional , python-ver: "3.14", os: ubuntu-24.04 }
+          - { name: linux-gallery-python3.14-upgraded-optional   , test-tox-env: gallery-py314-upgraded-optional , python-ver: "3.14", os: ubuntu-latest }
           - { name: windows-gallery-python3.10-minimum           , test-tox-env: gallery-py310-minimum           , python-ver: "3.10", os: windows-latest }
           - { name: windows-gallery-python3.14-upgraded-optional , test-tox-env: gallery-py314-upgraded-optional , python-ver: "3.14", os: windows-latest }
     steps:
@@ -118,7 +116,7 @@ jobs:
       contents: write  # create the "latest" pre-release and move its tag
     steps:
       - name: Download wheel and source distributions from artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: distributions
           path: dist
