@@ -884,6 +884,58 @@ class TestConstructMissingNamedLink(TestCase):
         self.assertIsNone(holder.source)
 
 
+class TestConstructNamedLinkStoredUnderOtherName(TestCase):
+    """Regression test for #1626.
+
+    A file written before a link spec was given a name may store the link under another name, e.g., the name
+    of its target. ndx-pose < 0.4.0 stored the camera link of PoseEstimation this way. If exactly one link in
+    the group matches the named link spec, it should be used for it on construct.
+    """
+
+    def setUp(self):
+        base_spec = GroupSpec(doc='A base type', data_type_def='LinkBase')
+        sub_spec = GroupSpec(doc='A subtype of LinkBase', data_type_def='LinkSub', data_type_inc='LinkBase')
+        other_spec = GroupSpec(doc='An unrelated type', data_type_def='LinkOther')
+        holder_spec = GroupSpec(
+            doc='Holds an optional named link and an optional unnamed link',
+            data_type_def='LinkHolder',
+            links=[LinkSpec(doc='a LinkBase', name='device', target_type='LinkBase', quantity='?'),
+                   LinkSpec(doc='a LinkOther', target_type='LinkOther', quantity='?')],
+        )
+        self.type_map = create_test_type_map([base_spec, sub_spec, other_spec, holder_spec], {})
+        self.manager = BuildManager(self.type_map)
+
+    def _construct_holder(self, targets):
+        """Construct a LinkHolder whose links are stored under the names of their targets."""
+        target_builders = {
+            name: GroupBuilder(
+                name=name,
+                attributes={'data_type': data_type, 'namespace': CORE_NAMESPACE, 'object_id': name + '-id'},
+            )
+            for name, data_type in targets.items()
+        }
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=b, name=name) for name, b in target_builders.items()},
+            attributes={'data_type': 'LinkHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups=dict(target_builders, holder=holder_builder))
+        return self.manager.construct(holder_builder)
+
+    def test_single_matching_link(self):
+        holder = self._construct_holder({'camera1': 'LinkSub', 'other': 'LinkOther'})
+        self.assertEqual(holder.device.name, 'camera1')
+        self.assertEqual(holder.link_other.name, 'other')
+
+    def test_several_matching_links(self):
+        holder = self._construct_holder({'camera1': 'LinkSub', 'camera2': 'LinkBase'})
+        self.assertIsNone(holder.device)
+
+    def test_no_matching_link(self):
+        holder = self._construct_holder({'other': 'LinkOther'})
+        self.assertIsNone(holder.device)
+
+
 class TestLinkedContainer(TestCase):
 
     def setUp(self):
