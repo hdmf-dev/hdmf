@@ -3,6 +3,8 @@
 ## HDMF 6.3.0 (Upcoming)
 
 ### Fixed
+- Fixed an absent optional named link being filled, on read, with the targets of other links in the group whose type matched the link's `target_type`. Since subtypes started matching (#1481), this assigned a list of every link in the group and raised `ConstructError`. Matching links by type now applies only to unnamed link specs. @bendichter [#1598](https://github.com/hdmf-dev/hdmf/pull/1598)
+- Updated `pypa/gh-action-pypi-publish` to 1.14.3 to fix a certificate trust bundle vulnerability. @h-mayorquin [#1615](https://github.com/hdmf-dev/hdmf/pull/1615)
 - Fixed Linux CI jobs failing to build `numcodecs` on Python 3.14 by pinning affected runners to Ubuntu 24.04. @h-mayorquin [#1614](https://github.com/hdmf-dev/hdmf/pull/1614)
 - Fixed `HERD.to_dataframe` raising `ValueError` on a `HERD` that holds no references. It returns an empty `DataFrame` with the usual columns. @rly [#1567](https://github.com/hdmf-dev/hdmf/pull/1567)
 - Fixed the windows-python3.14-ros3 job failing on Windows by working around the HDF5 ros3 shutdown deadlock. @rly [#1572](https://github.com/hdmf-dev/hdmf/pull/1572)
@@ -10,6 +12,7 @@
 - Fixed reading an `EnumData` from a zarr v3 store raising `ConstructError` with `unhashable type: 'numpy.ndarray'`. `_map_elements` indexed the elements dataset one item at a time and used each item as a dict key, and zarr v3 returns a 0-d array for a single index instead of a scalar. The elements are now read in one slice and iterated in memory. @h-mayorquin [#1581](https://github.com/hdmf-dev/hdmf/pull/1581)
 - Fixed numpy variable-length string arrays (`np.dtypes.StringDType`, numpy 2.0+) raising an error when written to a dataset or attribute, and failing validation when read from a store that returns them, such as zarr v3. @h-mayorquin @rly [#1576](https://github.com/hdmf-dev/hdmf/pull/1576)
 - Fixed `HDF5IO` failing to write a zarr v3 array of strings or bytes, and `H5DataIO` rejecting a zarr v3 array. @h-mayorquin [#1618](https://github.com/hdmf-dev/hdmf/pull/1618)
+- Fixed `HERD.add_ref` appending a duplicate `object_keys` row when called again with the same arguments, so a repeated call showed one annotation as two rows in `to_dataframe()`. @cpruijsen [#1592](https://github.com/hdmf-dev/hdmf/pull/1592)
 
 ### Changed
 - `HERD.add_ref_termset` now works on a container/attribute wrapped in a `TermSetWrapper`. `key` now also accepts a list, tuple, or array of terms. @rly [#1570](https://github.com/hdmf-dev/hdmf/pull/1570)
