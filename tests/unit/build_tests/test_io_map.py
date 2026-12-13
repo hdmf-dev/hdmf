@@ -936,6 +936,50 @@ class TestConstructNamedLinkStoredUnderOtherName(TestCase):
         self.assertIsNone(holder.device)
 
 
+class TestConstructNamedLinksWithSameTargetType(TestCase):
+    """A link stored under another name must not fill two named link specs with the same target type."""
+
+    def setUp(self):
+        target_spec = GroupSpec(doc='A video type', data_type_def='LinkVideo')
+        holder_spec = GroupSpec(
+            doc='Holds two optional named links with the same target type',
+            data_type_def='VideoHolder',
+            links=[LinkSpec(doc='a LinkVideo', name='source_video', target_type='LinkVideo', quantity='?'),
+                   LinkSpec(doc='a LinkVideo', name='labeled_video', target_type='LinkVideo', quantity='?')],
+        )
+        self.type_map = create_test_type_map([target_spec, holder_spec], {})
+        self.manager = BuildManager(self.type_map)
+
+    def _construct_holder(self, links):
+        """Construct a VideoHolder with links given as {link name: name of the LinkVideo it targets}."""
+        target_builders = {
+            name: GroupBuilder(
+                name=name,
+                attributes={'data_type': 'LinkVideo', 'namespace': CORE_NAMESPACE, 'object_id': name + '-id'},
+            )
+            for name in set(links.values())
+        }
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=target_builders[target], name=name) for name, target in links.items()},
+            attributes={'data_type': 'VideoHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups=dict(target_builders, holder=holder_builder))
+        return self.manager.construct(holder_builder)
+
+    def test_link_matching_two_absent_named_links(self):
+        """One link that could be either named link is ambiguous, so both stay unset."""
+        holder = self._construct_holder({'raw': 'raw'})
+        self.assertIsNone(holder.source_video)
+        self.assertIsNone(holder.labeled_video)
+
+    def test_link_matching_one_absent_named_link(self):
+        """With source_video present under its own name, the other link can only be labeled_video."""
+        holder = self._construct_holder({'source_video': 'video1', 'raw': 'video2'})
+        self.assertEqual(holder.source_video.name, 'video1')
+        self.assertEqual(holder.labeled_video.name, 'video2')
+
+
 class TestLinkedContainer(TestCase):
 
     def setUp(self):
