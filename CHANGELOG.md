@@ -13,6 +13,7 @@
 - Fixed numpy variable-length string arrays (`np.dtypes.StringDType`, numpy 2.0+) raising an error when written to a dataset or attribute, and failing validation when read from a store that returns them, such as zarr v3. @h-mayorquin @rly [#1576](https://github.com/hdmf-dev/hdmf/pull/1576)
 - Fixed `HDF5IO` failing to write a zarr v3 array of strings or bytes, and `H5DataIO` rejecting a zarr v3 array. @h-mayorquin [#1618](https://github.com/hdmf-dev/hdmf/pull/1618)
 - Fixed `HERD.add_ref` appending a duplicate `object_keys` row when called again with the same arguments, so a repeated call showed one annotation as two rows in `to_dataframe()`. @cpruijsen [#1592](https://github.com/hdmf-dev/hdmf/pull/1592)
+- Fixed selecting rows of a `DynamicTable` read from HDF5 with a list or array of indices that is not increasing or that repeats an index, such as `table.get([3, 1])` or `table['col'][[2, 0]]`, raising `TypeError: Indexing elements must be in increasing order`. The same selection already worked on a table in memory. `Data.get` now reads the unique sorted rows and restores the requested order, and `DynamicTableRegion.get` goes through it. @aaronkanzer [#1607](https://github.com/hdmf-dev/hdmf/pull/1607)
 
 ### Changed
 - The `zarr` optional extra now installs hdmf-zarr 0.14 and zarr v3 on Python 3.12 and newer, instead of zarr v2. The Linux CI jobs pinned to Ubuntu 24.04 in #1614 run on `ubuntu-latest` again. @h-mayorquin [#1619](https://github.com/hdmf-dev/hdmf/pull/1619)
