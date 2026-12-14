@@ -1535,16 +1535,18 @@ class ObjectMapper(metaclass=ExtenderMeta):
         a link in the group is a candidate if its target matches the ``target_type`` of the spec, its name is
         not the name of another link, group, or dataset spec, no unnamed link, group, or dataset spec matches its
         target, and no other absent named link spec matches its target. The candidate is used only if it is the
-        only one. Otherwise the named link is left unset, since filling it with the targets of several links, or
-        filling several named links with the same target, is ambiguous (#1595).
+        only one and no link skipped because several absent named link specs could claim it also matches the spec.
+        Otherwise the named link is left unset, since filling it with the targets of several links, or filling
+        several named links with the same target, is ambiguous (#1595).
 
-        This fallback is a guess, so ``construct`` raises a ``DeprecationWarning`` when a value found this way is
+        This fallback is a guess, so ``construct`` raises a ``FutureWarning`` when a value found this way is
         passed to the constructor. TODO(HDMF 8.0): remove the fallback. Extensions that renamed a link should
         read the old name in their own ``ObjectMapper``.
         """
         if subspec.name in links:
             return links[subspec.name]
         candidates = list()
+        ambiguous = False
         for link_builder in links.values():
             if link_builder.name in named_link_names:
                 continue
@@ -1559,9 +1561,11 @@ class ObjectMapper(metaclass=ExtenderMeta):
             # skip a link that another absent named link spec could also claim, e.g., two named links with the
             # same target type: the file does not say which of them the link is
             if sum(t in target_types for t in absent_named_target_types) > 1:
+                # the skipped link could also be this named link, so no other link can be chosen for it either
+                ambiguous = True
                 continue
             candidates.append(link_builder)
-        if len(candidates) == 1:
+        if len(candidates) == 1 and not ambiguous:
             self.logger.debug("    Using link '%s' for named link '%s', which is absent from the group"
                               % (candidates[0].name, subspec.name))
             return candidates[0]
@@ -1763,12 +1767,14 @@ class ObjectMapper(metaclass=ExtenderMeta):
                     spec_name, link_name = guessed_args[argname]
                     # TODO(HDMF 8.0): remove this warning together with the fallback in __get_named_link
                     warnings.warn(
-                        "%s '%s' has no link named '%s', so the link '%s', the only link whose target matches "
-                        "the type of '%s', was used for constructor argument '%s'. Reading a link under "
-                        "another name is deprecated and will be removed in HDMF 8.0. If the extension renamed "
-                        "this link, its ObjectMapper should read the old name."
-                        % (cls.__name__, builder.name, spec_name, link_name, spec_name, argname),
-                        DeprecationWarning, stacklevel=2,
+                        "%s '%s' has no link named '%s', so the link '%s', the only unclaimed link whose target "
+                        "matches the type of '%s', was used for constructor argument '%s'. Reading a link under "
+                        "another name is deprecated and will be removed in HDMF 8.0. Upgrading the extension may "
+                        "resolve this. If the extension renamed this link, its ObjectMapper should read the old "
+                        "name." % (cls.__name__, builder.name, spec_name, link_name, spec_name, argname),
+                        # a FutureWarning, unlike a DeprecationWarning, is shown by default: the warning is
+                        # attributed to hdmf, not to the user's code, so a DeprecationWarning would be hidden
+                        FutureWarning, stacklevel=2,
                     )
             else:
                 continue

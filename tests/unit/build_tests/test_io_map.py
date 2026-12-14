@@ -924,11 +924,11 @@ class TestConstructNamedLinkStoredUnderOtherName(TestCase):
         return self.manager.construct(holder_builder)
 
     def test_single_matching_link(self):
-        msg = ("LinkHolder 'holder' has no link named 'device', so the link 'camera1', the only link whose target "
-               "matches the type of 'device', was used for constructor argument 'device'. Reading a link under "
-               "another name is deprecated and will be removed in HDMF 8.0. If the extension renamed this link, "
-               "its ObjectMapper should read the old name.")
-        with self.assertWarnsWith(DeprecationWarning, msg):
+        msg = ("LinkHolder 'holder' has no link named 'device', so the link 'camera1', the only unclaimed link "
+               "whose target matches the type of 'device', was used for constructor argument 'device'. Reading a "
+               "link under another name is deprecated and will be removed in HDMF 8.0. Upgrading the extension "
+               "may resolve this. If the extension renamed this link, its ObjectMapper should read the old name.")
+        with self.assertWarnsWith(FutureWarning, msg):
             holder = self._construct_holder({'camera1': 'LinkSub', 'other': 'LinkOther'})
         self.assertEqual(holder.device.name, 'camera1')
         self.assertEqual(holder.link_other.name, 'other')
@@ -953,9 +953,75 @@ class TestConstructNamedLinkStoredUnderOtherName(TestCase):
 
         self.type_map.register_map(self.type_map.get_dt_container_cls('LinkHolder', CORE_NAMESPACE), OldNameMapper)
         with warnings.catch_warnings():
-            warnings.simplefilter('error', DeprecationWarning)
+            warnings.simplefilter('error', FutureWarning)
             holder = self._construct_holder({'camera1': 'LinkSub'})
         self.assertEqual(holder.device.name, 'camera1')
+
+
+class TestConstructNamedLinkClaimedByUnnamedLinkSpec(TestCase):
+    """A link that an unnamed link spec matches belongs to that spec, not to an absent named link of the same type."""
+
+    def test_link_goes_to_unnamed_link_spec(self):
+        target_spec = GroupSpec(doc='A target type', data_type_def='LinkTarget')
+        holder_spec = GroupSpec(
+            doc='Holds an optional named link and any number of unnamed links with the same target type',
+            data_type_def='ClaimHolder',
+            links=[LinkSpec(doc='a LinkTarget', name='primary', target_type='LinkTarget', quantity='?'),
+                   LinkSpec(doc='any LinkTargets', target_type='LinkTarget', quantity='*')],
+        )
+        manager = BuildManager(create_test_type_map([target_spec, holder_spec], {}))
+        target = GroupBuilder(
+            name='target1',
+            attributes={'data_type': 'LinkTarget', 'namespace': CORE_NAMESPACE, 'object_id': 'target1-id'},
+        )
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={'target1': LinkBuilder(builder=target, name='target1')},
+            attributes={'data_type': 'ClaimHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups={'target1': target, 'holder': holder_builder})
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', FutureWarning)
+            holder = manager.construct(holder_builder)
+        self.assertIsNone(holder.primary)
+        self.assertEqual(list(holder.link_targets), ['target1'])
+        self.assertEqual(holder.link_targets['target1'].name, 'target1')
+
+
+class TestConstructNamedLinksAmbiguousSubtypeLink(TestCase):
+    """A link that two absent named links could claim makes both ambiguous, even if another link matches one of them.
+
+    With absent named links ``device`` (target ``LinkSub``) and ``thing`` (target ``LinkBase``), a link to a
+    ``LinkSub`` could be either of them, so ``thing`` must not be filled with the only other ``LinkBase`` link.
+    """
+
+    def test_both_named_links_stay_unset(self):
+        base_spec = GroupSpec(doc='A base type', data_type_def='LinkBase')
+        sub_spec = GroupSpec(doc='A subtype of LinkBase', data_type_def='LinkSub', data_type_inc='LinkBase')
+        holder_spec = GroupSpec(
+            doc='Holds two optional named links whose target types are related',
+            data_type_def='TwoLinkHolder',
+            links=[LinkSpec(doc='a LinkSub', name='device', target_type='LinkSub', quantity='?'),
+                   LinkSpec(doc='a LinkBase', name='thing', target_type='LinkBase', quantity='?')],
+        )
+        manager = BuildManager(create_test_type_map([base_spec, sub_spec, holder_spec], {}))
+        targets = {
+            'x': GroupBuilder(name='x', attributes={'data_type': 'LinkSub', 'namespace': CORE_NAMESPACE,
+                                                    'object_id': 'x-id'}),
+            'y': GroupBuilder(name='y', attributes={'data_type': 'LinkBase', 'namespace': CORE_NAMESPACE,
+                                                    'object_id': 'y-id'}),
+        }
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=b, name=name) for name, b in targets.items()},
+            attributes={'data_type': 'TwoLinkHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups=dict(targets, holder=holder_builder))
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', FutureWarning)
+            holder = manager.construct(holder_builder)
+        self.assertIsNone(holder.device)
+        self.assertIsNone(holder.thing)
 
 
 class TestConstructNamedLinkFallbackSkipsChildSpecs(TestCase):
@@ -984,7 +1050,7 @@ class TestConstructNamedLinkFallbackSkipsChildSpecs(TestCase):
         )
         GroupBuilder(name='root', groups={name: target, 'holder': holder_builder})
         with warnings.catch_warnings():
-            warnings.simplefilter('error', DeprecationWarning)
+            warnings.simplefilter('error', FutureWarning)
             return BuildManager(type_map).construct(holder_builder)
 
     def test_link_of_unnamed_group_spec(self):
@@ -1037,7 +1103,7 @@ class TestConstructNamedLinksWithSameTargetType(TestCase):
 
     def test_link_matching_one_absent_named_link(self):
         """With source_video present under its own name, the other link can only be labeled_video."""
-        with self.assertWarns(DeprecationWarning):
+        with self.assertWarns(FutureWarning):
             holder = self._construct_holder({'source_video': 'video1', 'raw': 'video2'})
         self.assertEqual(holder.source_video.name, 'video1')
         self.assertEqual(holder.labeled_video.name, 'video2')
