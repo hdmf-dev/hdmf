@@ -388,11 +388,11 @@ class AttributeSpec(Spec):
                 raise ValueError("'shape' must not be empty")
             self['shape'] = shape
             if dims is None:  # set dummy dims "dim_0", "dim_1", ... if shape is specified but dims is not
-                self['dims'] = tuple(['dim_%d' % i for i in range(len(shape))])
+                self['dims'] = ['dim_%d' % i for i in range(len(shape))]
         if dims is not None:
             self['dims'] = dims
             if 'shape' not in self:  # set dummy shape (None, None, ...) if dims is specified but shape is not
-                self['shape'] = tuple([None] * len(dims))
+                self['shape'] = [None] * len(dims)
         if self.shape is not None and self.dims is not None:
             if len(self['dims']) != len(self['shape']):
                 raise ValueError("'dims' and 'shape' must be the same length")
@@ -897,11 +897,11 @@ class DatasetSpec(BaseStorageSpec):
                 raise ValueError("'shape' must not be empty")
             self['shape'] = shape
             if dims is None:  # set dummy dims "dim_0", "dim_1", ... if shape is specified but dims is not
-                self['dims'] = tuple(['dim_%d' % i for i in range(len(shape))])
+                self['dims'] = ['dim_%d' % i for i in range(len(shape))]
         if dims is not None:
             self['dims'] = dims
             if 'shape' not in self:  # set dummy shape (None, None, ...) if dims is specified but shape is not
-                self['shape'] = tuple([None] * len(dims))
+                self['shape'] = [None] * len(dims)
         if self.shape is not None and self.dims is not None:
             if len(self['dims']) != len(self['shape']):
                 raise ValueError("'dims' and 'shape' must be the same length")
