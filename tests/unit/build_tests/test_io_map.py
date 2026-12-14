@@ -10,6 +10,7 @@ from hdmf.testing import TestCase
 import h5py
 from abc import ABCMeta, abstractmethod
 import unittest
+import warnings
 import numpy as np
 
 from tests.unit.helpers.utils import CORE_NAMESPACE, create_test_type_map
@@ -923,7 +924,12 @@ class TestConstructNamedLinkStoredUnderOtherName(TestCase):
         return self.manager.construct(holder_builder)
 
     def test_single_matching_link(self):
-        holder = self._construct_holder({'camera1': 'LinkSub', 'other': 'LinkOther'})
+        msg = ("LinkHolder 'holder' has no link named 'device', so the link 'camera1', the only link whose target "
+               "matches the type of 'device', was used for constructor argument 'device'. Reading a link under "
+               "another name is deprecated and will be removed in HDMF 8.0. If the extension renamed this link, "
+               "its ObjectMapper should read the old name.")
+        with self.assertWarnsWith(DeprecationWarning, msg):
+            holder = self._construct_holder({'camera1': 'LinkSub', 'other': 'LinkOther'})
         self.assertEqual(holder.device.name, 'camera1')
         self.assertEqual(holder.link_other.name, 'other')
 
@@ -934,6 +940,62 @@ class TestConstructNamedLinkStoredUnderOtherName(TestCase):
     def test_no_matching_link(self):
         holder = self._construct_holder({'other': 'LinkOther'})
         self.assertIsNone(holder.device)
+
+    def test_no_warning_when_mapper_reads_old_name(self):
+        """An extension whose mapper reads the old link name gets no deprecation warning."""
+
+        class OldNameMapper(ObjectMapper):
+
+            @ObjectMapper.constructor_arg('device')
+            def device_carg(self, builder, manager):
+                link = builder.links.get('device') or builder.links.get('camera1')
+                return ObjectMapper.NO_OVERRIDE if link is None else manager.construct(link.builder)
+
+        self.type_map.register_map(self.type_map.get_dt_container_cls('LinkHolder', CORE_NAMESPACE), OldNameMapper)
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', DeprecationWarning)
+            holder = self._construct_holder({'camera1': 'LinkSub'})
+        self.assertEqual(holder.device.name, 'camera1')
+
+
+class TestConstructNamedLinkFallbackSkipsChildSpecs(TestCase):
+    """A link that is the child of a group spec must not be used for an absent named link.
+
+    A soft link can be the child described by a group or dataset spec, e.g., the camera in
+    ``NwbImageSeries.devices`` of ndx-franklab-novela (DANDI 000115).
+    """
+
+    def _construct_holder(self, child_spec, name):
+        """Construct a ChildHolder whose only content is a soft link named ``name`` to a LinkBase."""
+        holder_spec = GroupSpec(
+            doc='Holds a child group and an optional named link with the same type',
+            data_type_def='ChildHolder',
+            groups=[child_spec],
+            links=[LinkSpec(doc='a LinkBase', name='related_object', target_type='LinkBase', quantity='?')],
+        )
+        type_map = create_test_type_map([GroupSpec(doc='A base type', data_type_def='LinkBase'), holder_spec], {})
+        target = GroupBuilder(
+            name=name, attributes={'data_type': 'LinkBase', 'namespace': CORE_NAMESPACE, 'object_id': 'target-id'}
+        )
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=target, name=name)},
+            attributes={'data_type': 'ChildHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups={name: target, 'holder': holder_builder})
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', DeprecationWarning)
+            return BuildManager(type_map).construct(holder_builder)
+
+    def test_link_of_unnamed_group_spec(self):
+        holder = self._construct_holder(GroupSpec(doc='children', data_type_inc='LinkBase', quantity='*'), 'child1')
+        self.assertEqual(list(holder.link_bases), ['child1'])
+        self.assertIsNone(holder.related_object)
+
+    def test_link_of_required_named_group_spec(self):
+        holder = self._construct_holder(GroupSpec(doc='result', name='result', data_type_inc='LinkBase'), 'result')
+        self.assertEqual(holder.result.name, 'result')
+        self.assertIsNone(holder.related_object)
 
 
 class TestConstructNamedLinksWithSameTargetType(TestCase):
@@ -975,7 +1037,8 @@ class TestConstructNamedLinksWithSameTargetType(TestCase):
 
     def test_link_matching_one_absent_named_link(self):
         """With source_video present under its own name, the other link can only be labeled_video."""
-        holder = self._construct_holder({'source_video': 'video1', 'raw': 'video2'})
+        with self.assertWarns(DeprecationWarning):
+            holder = self._construct_holder({'source_video': 'video1', 'raw': 'video2'})
         self.assertEqual(holder.source_video.name, 'video1')
         self.assertEqual(holder.labeled_video.name, 'video2')
 

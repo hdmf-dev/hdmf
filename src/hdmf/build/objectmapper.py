@@ -1434,7 +1434,12 @@ class ObjectMapper(metaclass=ExtenderMeta):
                    % value.__class__.__name__)
             raise ValueError(msg)
 
-    def __get_subspec_values(self, builder, spec, manager):
+    def __get_subspec_values(self, builder, spec, manager, guessed_links=None):
+        """Get the values of the subspecs of ``spec`` from ``builder``.
+
+        If ``guessed_links`` is a dict, each named link spec that was filled with a link of another name (see
+        ``__get_named_link``) is added to it as a key, with the name of the link that was used as the value.
+        """
         ret = dict()
         # First get attributes
         attributes = builder.attributes
@@ -1465,31 +1470,15 @@ class ObjectMapper(metaclass=ExtenderMeta):
                     groups[link_builder.name] = target
                 self.__index_link_target(link_dt, target, manager)
             # now assign links to their respective specification
-            named_link_names = {s.name for s in spec.links if s.name is not None}
-            # target types of the named link specs that have no link of that name in the group, one per spec
-            absent_named_target_types = [s.target_type for s in spec.links
-                                         if s.name is not None and s.name not in links]
-            unnamed_target_types = {s.target_type for s in spec.links if s.name is None}
-            consumed_link_names = set()
-            for subspec in spec.links:
-                if subspec.name is None:
-                    sub_builder = link_dt.get(subspec.target_type)
-                    if sub_builder is not None:
-                        ret[subspec] = self.__flatten(sub_builder, subspec, manager)
-                else:
-                    link_builder = self.__get_named_link(links, subspec, named_link_names, unnamed_target_types,
-                                                         absent_named_target_types, manager)
-                    if link_builder is not None:
-                        ret[subspec] = manager.construct(link_builder.builder)
-                        consumed_link_names.add(link_builder.name)
+            consumed_link_names = self.__get_link_values(spec, links, link_dt, manager, ret, guessed_links)
             # remove named links already resolved above so they are not also
             # picked up by generic data-type matching in __get_sub_builders
             for name in consumed_link_names:
                 groups.pop(name, None)
                 datasets.pop(name, None)
             # now process groups and datasets
-            self.__get_sub_builders(groups, spec.groups, manager, ret)
-            self.__get_sub_builders(datasets, spec.datasets, manager, ret)
+            self.__get_sub_builders(groups, spec.groups, manager, ret, guessed_links)
+            self.__get_sub_builders(datasets, spec.datasets, manager, ret, guessed_links)
         elif isinstance(spec, DatasetSpec):
             if not isinstance(builder, DatasetBuilder):  # pragma: no cover
                 raise ValueError("__get_subspec_values - must pass DatasetBuilder with DatasetSpec")
@@ -1503,6 +1492,34 @@ class ObjectMapper(metaclass=ExtenderMeta):
             ret[spec] = self.__parse_if_datetime(self.__check_ref_resolver(builder.data), data_spec)
         return ret
 
+    def __get_link_values(self, spec, links, link_dt, manager, ret, guessed_links):
+        """Add the values of the link specs of ``spec`` to ``ret`` and return the names of the named links used."""
+        # a link may also be the child described by a group or dataset spec, so the names and types of those
+        # specs count too when deciding whether a link could belong to another spec
+        child_specs = list(spec.groups) + list(spec.datasets)
+        named_link_names = {s.name for s in list(spec.links) + child_specs if s.name is not None}
+        # target types of the named link specs that have no link of that name in the group, one per spec
+        absent_named_target_types = [s.target_type for s in spec.links
+                                     if s.name is not None and s.name not in links]
+        unnamed_target_types = {s.target_type for s in spec.links if s.name is None}
+        unnamed_target_types |= {s.data_type_def or s.data_type_inc for s in child_specs
+                                 if s.name is None and (s.data_type_def or s.data_type_inc) is not None}
+        consumed_link_names = set()
+        for subspec in spec.links:
+            if subspec.name is None:
+                sub_builder = link_dt.get(subspec.target_type)
+                if sub_builder is not None:
+                    ret[subspec] = self.__flatten(sub_builder, subspec, manager)
+            else:
+                link_builder = self.__get_named_link(links, subspec, named_link_names, unnamed_target_types,
+                                                     absent_named_target_types, manager)
+                if link_builder is not None:
+                    ret[subspec] = manager.construct(link_builder.builder)
+                    consumed_link_names.add(link_builder.name)
+                    if link_builder.name != subspec.name and guessed_links is not None:
+                        guessed_links[subspec] = link_builder.name
+        return consumed_link_names
+
     def __get_named_link(self, links, subspec, named_link_names, unnamed_target_types, absent_named_target_types,
                          manager):
         """Get the link builder for a named link spec, or None if the group has no link for it.
@@ -1510,10 +1527,14 @@ class ObjectMapper(metaclass=ExtenderMeta):
         Files written before a link spec was given a name may store the link under another name, e.g., the
         name of its target (ndx-pose < 0.4.0, see #1626). If the group has no link with the name of the spec,
         a link in the group is a candidate if its target matches the ``target_type`` of the spec, its name is
-        not the name of another link spec, no unnamed link spec matches its target, and no other absent named
-        link spec matches its target. The candidate is used only if it is the only one. Otherwise the named
-        link is left unset, since filling it with the targets of several links, or filling several named
-        links with the same target, is ambiguous (#1595).
+        not the name of another link, group, or dataset spec, no unnamed link, group, or dataset spec matches its
+        target, and no other absent named link spec matches its target. The candidate is used only if it is the
+        only one. Otherwise the named link is left unset, since filling it with the targets of several links, or
+        filling several named links with the same target, is ambiguous (#1595).
+
+        This fallback is a guess, so ``construct`` raises a ``DeprecationWarning`` when a value found this way is
+        passed to the constructor. TODO(HDMF 8.0): remove the fallback. Extensions that renamed a link should
+        read the old name in their own ``ObjectMapper``.
         """
         if subspec.name in links:
             return links[subspec.name]
@@ -1597,7 +1618,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
             return _parse_isoformat(materialized)
         return value
 
-    def __get_sub_builders(self, sub_builders, subspecs, manager, ret):
+    def __get_sub_builders(self, sub_builders, subspecs, manager, ret, guessed_links=None):
         # index builders by data_type
         builder_dt = dict()
         for g in sub_builders.values():
@@ -1629,7 +1650,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 self.__set_matched_spec(sub_builder, subspec)
                 if dt is None:
                     # recurse
-                    ret.update(self.__get_subspec_values(sub_builder, subspec, manager))
+                    ret.update(self.__get_subspec_values(sub_builder, subspec, manager, guessed_links))
                 else:
                     ret[subspec] = manager.construct(sub_builder)
 
@@ -1660,7 +1681,10 @@ class ObjectMapper(metaclass=ExtenderMeta):
         builder, manager, parent = getargs('builder', 'manager', 'parent', kwargs)
         cls = manager.get_cls(builder)
         # gather all subspecs
-        subspecs = self.__get_subspec_values(builder, self.spec, manager)
+        guessed_links = dict()
+        subspecs = self.__get_subspec_values(builder, self.spec, manager, guessed_links)
+        # constructor arguments filled with a link found by type instead of by name (see __get_named_link)
+        guessed_args = dict()
         # get the constructor argument that each specification corresponds to
         const_args = dict()
         # For Data container classes, we need to populate the data constructor argument since
@@ -1682,6 +1706,8 @@ class ObjectMapper(metaclass=ExtenderMeta):
                     if isinstance(existing_value, list):
                         value = existing_value + value
                 const_args[const_arg] = value
+                if subspec in guessed_links:
+                    guessed_args[const_arg] = (subspec.name, guessed_links[subspec])
         # build kwargs for the constructor
         kwargs = dict()
         for const_arg in get_docval(cls.__init__):
@@ -1703,6 +1729,17 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 val = override
             elif argname in const_args:
                 val = const_args[argname]
+                if argname in guessed_args:
+                    spec_name, link_name = guessed_args[argname]
+                    # TODO(HDMF 8.0): remove this warning together with the fallback in __get_named_link
+                    warnings.warn(
+                        "%s '%s' has no link named '%s', so the link '%s', the only link whose target matches "
+                        "the type of '%s', was used for constructor argument '%s'. Reading a link under "
+                        "another name is deprecated and will be removed in HDMF 8.0. If the extension renamed "
+                        "this link, its ObjectMapper should read the old name."
+                        % (cls.__name__, builder.name, spec_name, link_name, spec_name, argname),
+                        DeprecationWarning, stacklevel=2,
+                    )
             else:
                 continue
             kwargs[argname] = val
