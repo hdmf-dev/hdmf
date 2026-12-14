@@ -857,11 +857,11 @@ class ObjectMapper(metaclass=ExtenderMeta):
         '''
         container, manager, parent, source = getargs('container', 'manager', 'parent', 'source', kwargs)
         builder, matched_spec = getargs('builder', 'matched_spec', kwargs)
-        if matched_spec is not None and matched_spec.data_type != self.__spec.data_type_def:
-            # The parent's subspec declares a more general type than this container's, e.g., the generic
-            # VectorData column of DynamicTable holding a VectorData subtype. It does not carry this type's
-            # dtype, shape, or attributes, so build from this type's own spec.
-            matched_spec = None
+        # The parent's subspec may declare a more general type than this container's, e.g., the generic
+        # VectorData column of DynamicTable holding a VectorData subtype. Its dtype and shape were resolved from
+        # that general type, so take dtype and shape from this type's own spec. Its added attributes still apply
+        # (see all_attrs below).
+        is_subtype_match = matched_spec is not None and matched_spec.data_type != self.__spec.data_type_def
         name = manager.get_builder_name(container)
         if isinstance(self.__spec, GroupSpec):
             self.logger.debug("Building %s '%s' as a group (source: %s)"
@@ -882,7 +882,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 # After creation, downstream code reads the override from builder.matched_spec instead.
                 # The position subspec (when given) already has dtype/shape/dims merged from the def-site
                 # type via namespace resolution at load time, so we just pick whichever spec is more specific.
-                spec = matched_spec if matched_spec is not None else self.spec
+                spec = matched_spec if matched_spec is not None and not is_subtype_match else self.spec
                 dimension_labels, matched_shape = self.__get_spec_info(container.data, spec)
                 if isinstance(spec.dtype, RefSpec):
                     self.logger.debug("Building %s '%s' as a dataset of references (source: %s)"

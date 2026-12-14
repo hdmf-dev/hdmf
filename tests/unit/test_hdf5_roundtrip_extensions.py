@@ -226,3 +226,59 @@ class TestExtensionColumnDtype(TestCase):
             table_read = f.read()
             self.assertIsInstance(table_read['time_col'], self.DatetimeColumn)
             self.assertEqual(list(table_read['time_col'].data), times)
+
+
+class TestSubtypeInRefinedSlot(TestCase):
+    """A subtype in a slot whose spec refines the included type keeps both its own dtype and the slot's attributes.
+
+    The slot ``vals`` of ``Holder`` includes ``VectorData`` and adds the fixed attribute ``unit``. A ``DatetimeColumn``,
+    a subtype of ``VectorData`` with its own dtype, in that slot must be written with its own dtype and with the
+    attribute that the slot adds (#1628).
+    """
+
+    def setUp(self):
+        datetime_column_spec = DatasetSpec(
+            data_type_def='DatetimeColumn',
+            data_type_inc='VectorData',
+            doc='a column of datetimes',
+            dtype='isodatetime',
+        )
+        holder_spec = GroupSpec(
+            data_type_def='Holder',
+            doc='holds a VectorData with an added attribute',
+            datasets=[DatasetSpec(
+                name='vals',
+                data_type_inc='VectorData',
+                doc='a VectorData with an added fixed attribute',
+                attributes=[AttributeSpec(name='unit', doc='the unit', dtype='text', value='m')],
+            )],
+        )
+        self.test_dir = tempfile.mkdtemp()
+        self.type_map = get_type_map()
+        create_load_namespace_yaml(
+            namespace_name=CORE_NAMESPACE,
+            specs=[datetime_column_spec, holder_spec],
+            output_dir=self.test_dir,
+            incl_types={'hdmf-common': None},
+            type_map=self.type_map,
+        )
+        self.manager = BuildManager(self.type_map)
+        self.DatetimeColumn = self.type_map.get_dt_container_cls('DatetimeColumn', CORE_NAMESPACE)
+        self.Holder = self.type_map.get_dt_container_cls('Holder', CORE_NAMESPACE)
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.test_dir)
+
+    def test_subtype_keeps_own_dtype_and_slot_attribute(self):
+        times = [datetime.datetime(2020, 1, 1) + datetime.timedelta(days=i) for i in range(2)]
+        holder = self.Holder(name='holder', vals=self.DatetimeColumn(name='vals', description='times', data=times))
+        builder = self.manager.build(holder)
+        self.assertEqual(builder['vals'].attributes['unit'], 'm')
+
+        h5_path = os.path.join(self.test_dir, 'test_refined_slot.h5')
+        with HDF5IO(h5_path, 'w', manager=self.manager) as f:
+            f.write(holder)
+        with HDF5IO(h5_path, 'r', manager=self.manager) as f:
+            holder_read = f.read()
+            self.assertIsInstance(holder_read.vals, self.DatetimeColumn)
+            self.assertEqual(list(holder_read.vals.data), times)
