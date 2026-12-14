@@ -42,6 +42,10 @@ HDMF can read LinkML into its ``Spec`` objects (``GroupSpec``, ``DatasetSpec``,
      ``spec_type`` and keeps their relative order within each partition. Declaring the
      slots in HDMFSL order (attributes, then datasets, then groups) makes the LinkML read
      the same way as the HDMFSL source.
+   - **Filled-in dims and shape are lists.** When a spec gives only ``dims``, ``Spec`` fills
+     in ``shape`` as ``[None, ...]``; when it gives only ``shape``, ``Spec`` fills in ``dims``
+     as ``['dim_0', ...]``. These are lists, like the values the reader passes back, so a
+     ``Spec`` rebuilt from LinkML compares equal to one loaded from HDMFSL either way.
 2. **Annotations carry HDMFSL provenance.** LinkML flattens groups, datasets, and
    attributes into classes and slots; HDMF needs to recover which was which. We record
    that with a small, explicit annotation vocabulary rather than inferring it.
@@ -314,7 +318,11 @@ schema files. It maps to the namespace-level LinkML schema:
 - ``doc`` → schema ``description``.
 - ``full_name`` → schema ``title``.
 - The ``schema:`` list (the ``source:`` files) → ``imports`` of the corresponding
-  per-file LinkML schemas.
+  per-file LinkML schemas, in the same order. The namespace schema also imports
+  ``linkml:types`` and ``hdmf-linkml-types``; every other import is a per-file schema. The
+  reader rebuilds the ``schema:`` list from the imports in declared order, skipping those
+  two, and recovers each ``source`` by adding ``.yaml`` to the per-file schema name
+  (``base`` → ``base.yaml``).
 - ``author`` and ``contact`` (positionally one-to-one in HDMFSL) have no native LinkML
   schema field. LinkML annotation values accept structured data, not just scalars, so the
   two lists are merged and preserved in a single ``authors`` annotation whose value is a
@@ -377,3 +385,57 @@ Out of scope
 - Cross-namespace imports.
 - All LinkML features with no HDMFSL equivalent (enums, ontology URIs, rules,
   conditional/cross-field validation, mixins, abstract classes).
+
+Decisions for the team
+----------------------
+
+These are choices between conventions that both work. The current fixtures use the first
+option in each case; the alternative is listed so the team can confirm or change it before
+the reader and writer depend on it.
+
+- **Identifier or key for the name slot.** The ``name`` slot is ``identifier: true``, which
+  in LinkML means the value is unique across all data. HDMF names are only unique among the
+  children of one parent: two ``CSRMatrix`` groups can each contain a dataset named
+  ``data``. LinkML's ``key: true`` means "unique within its container", which matches HDMF.
+  ``nwb-linkml`` uses ``identifier: true``.
+- **Typed children as a list or a dictionary.** Multivalued includes use
+  ``inlined_as_list: true``, so instance data holds the children as a list of objects, each
+  carrying its ``name``. With ``inlined: true`` instead, the children are a dictionary keyed
+  by ``name``, which mirrors how HDMF stores children in a group. The schema the reader sees
+  is the same either way; the choice affects how LinkML instance data looks.
+
+Open questions
+--------------
+
+These are not yet decided. None of them changes the ``Spec`` round trip for the test
+namespace.
+
+- **Schema URIs.** The ``https://w3id.org/hdmf/test/...`` ids are placeholders. LinkML
+  derives a URI for every class and slot from the default prefix, so these URIs appear in
+  RDF, JSON-LD, and OWL output. A ``w3id.org`` redirect needs a one-time registration and an
+  owner. Whether the version belongs in the URI is also open.
+- **Location of** ``hdmf-linkml-types``. Each namespace currently imports it as a file next
+  to its own schemas. Once several namespaces are loaded together, separate copies of a
+  schema with the same name can differ silently. Options: one copy shipped inside the HDMF
+  package and mapped with ``SchemaView``'s ``importmap``, or one copy published at its URI.
+- **"No shape" semantics.** A slot without ``array`` holds a scalar in LinkML. HDMF's
+  validator accepts any shape when a spec has no ``shape``: ``check_shape(None, ...)``
+  returns ``True`` for a scalar and for an array. The mapping is lossless for ``Spec``, but
+  LinkML validation would reject arrays HDMF accepts. Alternatives are ``array: {}`` (any
+  array, but no scalars) or ``any_of`` a scalar and an array (see the next item).
+- **Generators ignore arrays inside** ``any_of``. ``linkml-lint`` accepts multiple allowed
+  shapes written as ``any_of`` of ``array`` expressions, but ``gen-pydantic`` and
+  ``gen-json-schema`` generate a plain scalar field for such a slot. This does not affect the
+  reader or writer, which read the schema directly, but generated code would reject valid
+  data. No type in scope uses multiple shapes; the gap should be reported to LinkML.
+- **Dimension aliases.** Aliases hold the HDMFSL dimension label verbatim, such as
+  ``number of rows in the matrix + 1``. Current tools accept this, but every example in the
+  LinkML arrays documentation uses identifier-like names, and a future generator that turns
+  dimensions into variable or argument names may require them. The alternative is an
+  identifier-safe ``alias`` with the original label in the dimension's ``description``.
+- **The reserved** ``name`` **slot.** The identifier slot is called ``name``, so a type that
+  declares an HDMF attribute called ``name`` cannot be represented. No type in HDMF Common
+  does; the NWB core schema and published extensions have not been checked yet.
+- **Annotation tag names.** ``spec_type`` is a plain tag. A prefixed tag (``hdmf_spec_type``)
+  or a CURIE tag (``hdmf:spec_type``, which needs the ``hdmf`` prefix declared) would keep
+  HDMF's tags apart from other tools' annotations.
