@@ -3,6 +3,7 @@
 ## HDMF 6.3.0 (Upcoming)
 
 ### Fixed
+- Fixed `DataIO.shape` raising `AttributeError` when the wrapped data is an `AbstractDataChunkIterator`, which has `maxshape` but no `shape`. It now returns the iterator's `maxshape`, as `DataIO.__len__` already does. Callers that fall back to iterating to learn a shape, such as NWB Inspector's `get_data_shape`, took the iterator's first chunk, so the data written afterwards started at the second chunk. @cboulay [#1606](https://github.com/hdmf-dev/hdmf/pull/1606)
 - Fixed an absent optional named link being filled, on read, with the targets of other links in the group whose type matched the link's `target_type`. Since subtypes started matching (#1481), this assigned a list of every link in the group and raised `ConstructError`. Matching links by type now applies only to unnamed link specs. @bendichter [#1598](https://github.com/hdmf-dev/hdmf/pull/1598)
 - Updated `pypa/gh-action-pypi-publish` to 1.14.3 to fix a certificate trust bundle vulnerability. @h-mayorquin [#1615](https://github.com/hdmf-dev/hdmf/pull/1615)
 - Fixed Linux CI jobs failing to build `numcodecs` on Python 3.14 by pinning affected runners to Ubuntu 24.04. @h-mayorquin [#1614](https://github.com/hdmf-dev/hdmf/pull/1614)
