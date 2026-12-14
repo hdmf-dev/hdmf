@@ -857,6 +857,11 @@ class ObjectMapper(metaclass=ExtenderMeta):
         '''
         container, manager, parent, source = getargs('container', 'manager', 'parent', 'source', kwargs)
         builder, matched_spec = getargs('builder', 'matched_spec', kwargs)
+        # The parent's subspec may declare a more general type than this container's, e.g., the generic
+        # VectorData column of DynamicTable holding a VectorData subtype. Its dtype and shape were resolved from
+        # that general type, so take dtype and shape from this type's own spec. Its added attributes still apply
+        # (see all_attrs below).
+        is_subtype_match = matched_spec is not None and matched_spec.data_type != self.__spec.data_type_def
         name = manager.get_builder_name(container)
         if isinstance(self.__spec, GroupSpec):
             self.logger.debug("Building %s '%s' as a group (source: %s)"
@@ -877,7 +882,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 # After creation, downstream code reads the override from builder.matched_spec instead.
                 # The position subspec (when given) already has dtype/shape/dims merged from the def-site
                 # type via namespace resolution at load time, so we just pick whichever spec is more specific.
-                spec = matched_spec if matched_spec is not None else self.spec
+                spec = matched_spec if matched_spec is not None and not is_subtype_match else self.spec
                 dimension_labels, matched_shape = self.__get_spec_info(container.data, spec)
                 if isinstance(spec.dtype, RefSpec):
                     self.logger.debug("Building %s '%s' as a dataset of references (source: %s)"
@@ -1452,7 +1457,8 @@ class ObjectMapper(metaclass=ExtenderMeta):
             elif isinstance(attr_val, ReferenceBuilder):
                 ret[attr_spec] = manager.construct(attr_val.builder)
             else:
-                ret[attr_spec] = self.__parse_if_datetime(attr_val, attr_spec)
+                attr_val = self.__parse_if_datetime(attr_val, attr_spec)
+                ret[attr_spec] = self.__cast_scalar_to_spec_dtype(attr_val, attr_spec)
         if isinstance(spec, GroupSpec):
             if not isinstance(builder, GroupBuilder):  # pragma: no cover
                 raise ValueError("__get_subspec_values - must pass GroupBuilder with GroupSpec")
@@ -1585,6 +1591,27 @@ class ObjectMapper(metaclass=ExtenderMeta):
             return data.invert()
         return data
 
+    @classmethod
+    def __cast_scalar_to_spec_dtype(cls, value, spec):
+        """Cast a Python int, float, or bool read for a scalar numeric spec to the numpy type of the spec dtype.
+
+        h5py returns numeric attributes as numpy scalars, but backends that store attributes as JSON, such as Zarr,
+        return Python scalars, which carry no precision. Cast those to the type the spec declares, e.g., ``3`` to
+        ``np.int64(3)`` for an ``int64`` attribute, so that a value reads the same from every backend. A value that
+        the spec dtype cannot hold exactly is returned unchanged.
+        """
+        if type(value) not in (int, float, bool) or spec.shape is not None or not isinstance(spec.dtype, str):
+            return value
+        dtype = cls.__dtypes.get(spec.dtype)
+        if not (isinstance(dtype, type) and issubclass(dtype, np.generic)):
+            return value  # text, ascii, and isodatetime specs
+        try:
+            cast = dtype(value)
+        except (OverflowError, ValueError):
+            return value
+        # compare as Python scalars: numpy compares np.float32(0.1) == 0.1 in float32, which is True
+        return cast if cast.item() == value else value
+
     @staticmethod
     def __parse_if_datetime(value, spec):
         """For specs with isodatetime/datetime dtype, parse stored ISO str/bytes back to datetime/date.
@@ -1641,13 +1668,16 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 matched = builder_dt.get(dt)
                 if matched is not None:
                     for b in matched:
-                        self.__set_matched_spec(b, subspec)
+                        # skip builders of a subtype of dt; see the matched_spec check in build
+                        if manager.get_builder_dt(b) == dt:
+                            self.__set_matched_spec(b, subspec)
                     ret[subspec] = self.__flatten(matched, subspec, manager)
             else:
                 sub_builder = sub_builders.get(subspec.name)
                 if sub_builder is None:
                     continue
-                self.__set_matched_spec(sub_builder, subspec)
+                if dt is None or manager.get_builder_dt(sub_builder) == dt:
+                    self.__set_matched_spec(sub_builder, subspec)
                 if dt is None:
                     # recurse
                     ret.update(self.__get_subspec_values(sub_builder, subspec, manager, guessed_links))
