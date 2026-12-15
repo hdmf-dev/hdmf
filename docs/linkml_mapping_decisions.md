@@ -7,6 +7,8 @@ There are two kinds of item:
 - **Decisions for the team** (A, B): both options work for the `Spec` round trip. The choice affects what LinkML data looks like and how other LinkML tools treat it.
 - **Open questions** (1–7): not decided yet. None of them changes the round trip for the test namespace, but each becomes harder to change once more schemas and code exist.
 
+The last section compares these conventions with [nwb-linkml](https://github.com/p2p-ld/nwb-linkml), which translates the same schemas to LinkML, and notes where it bears on the items above.
+
 | # | Item | Changes the `Spec` round trip? | Decide before |
 |---|---|---|---|
 | A | `identifier` or `key` for the `name` slot | No | LinkML instance data or RDF export |
@@ -233,6 +235,36 @@ annotations:                 annotations:
 | CURIE, e.g. `hdmf:spec_type` | Formally namespaced; linked-data friendly | Every schema must declare the `hdmf:` prefix; colons in keys are easy to mistype |
 
 This is cheap to change now and gets more expensive with each annotation added; more are likely (e.g. for dtype spellings or long-form `quantity`).
+
+---
+
+## Comparison with nwb-linkml
+
+[nwb-linkml](https://github.com/p2p-ld/nwb-linkml) translates NWB and HDMF schemas to LinkML one way, to generate its own Pydantic models, so it can drop details these conventions must keep. It is GPLv3 (ideas only, no code) and was last updated on 2024-10-02. Compared here using its generated [`hdmf-common.base.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_models/src/nwb_models/schema/linkml/hdmf_common/v1_8_0/hdmf-common.base.yaml) and [`hdmf-common.sparse.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_models/src/nwb_models/schema/linkml/hdmf_common/v1_8_0/hdmf-common.sparse.yaml) (hdmf-common 1.8.0, commit `77a8529`).
+
+| Topic | nwb-linkml | This PR | Bears on |
+|---|---|---|---|
+| Group or dataset | Not recorded | `spec_type` annotation | |
+| `name` slot | `identifier: true` | `identifier: true` | A |
+| `SimpleMultiContainer` children | One `value` slot, `any_of` ranges, stored as a dictionary; the `Data` children are dropped | One slot per include, stored as a list | B |
+| 1-D arrays (`CSRMatrix.shape`) | Plain `multivalued` list; length and label lost | `array` with `alias` and `exact_cardinality` | |
+| Dimension names | snake_case (`number_of_rows_in_the_matrix_1`) | Verbatim | 5 |
+| dtypes | One type per spelling, no integer size limits, `utf-8` renamed `utf_8` | One type per spelling, with size limits | |
+| A dataset type's own data | `value` slot | Not defined yet | |
+| Schema ids | Bare names (`hdmf-common.base`) | URIs | 1 |
+| dtype schema | Copied into each namespace, all with `id: nwb.language` | One shared file | 2 |
+| Per-file schema names | `hdmf-common.base` | `base` | |
+
+**Per-file schema names.** The namespace prefix is not needed for loading: nwb-linkml keeps each namespace in its own folder and imports across namespaces by relative path, and `SchemaView` tracks schemas by import path. It does keep nwb-linkml's bare-name ids unique, which this PR's URI ids already are, and it gives unique generated module names. Worth revisiting if several namespaces are written into one folder or code is generated from these schemas.
+
+**Ideas worth considering:**
+
+1. A `value` slot for a dataset type's own `dtype` and `shape` (needed for `VectorData`).
+2. One small mapping rule per HDMFSL case (scalar, array, with or without attributes, …), each testable on its own.
+3. An `is_namespace` annotation instead of the "every import except two" rule.
+4. HDMFSL modelled in LinkML, as nwb-linkml does in [`nwb_schema_language.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_schema_language/src/nwb_schema_language/schema/nwb_schema_language.yaml): could validate HDMFSL files and help the planned move off `Spec`.
+
+Not worth adopting, since each breaks the exact `Spec` round trip: snake_case dimension names, 1-D arrays as lists, renamed dtype spellings, and schema-specific patches.
 
 ---
 
