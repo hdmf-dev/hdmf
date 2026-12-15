@@ -1,7 +1,7 @@
 """Tests for the hand-authored LinkML translation of the minimal hdmf-common test namespace.
 
 The fixtures in ``fixtures/`` are the LinkML translation of ``base.yaml`` and ``sparse.yaml``
-from the hdmf-common schema, following the conventions in ``docs/source/linkml_mapping.rst``.
+from the hdmf-common schema, following the conventions in ``docs/source/linkml-mapping.rst``.
 They are the reference the LinkML reader and writer are tested against, so these tests check
 that they are valid LinkML and that they carry every field of the HDMF ``Spec`` objects that
 HDMF loads natively from the equivalent HDMFSL schema.
