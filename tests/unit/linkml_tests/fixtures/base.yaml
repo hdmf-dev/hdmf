@@ -20,6 +20,7 @@ classes:
       spec_type: dataset
     attributes:
       name:
+        description: The name of this object in the HDMF file hierarchy.
         identifier: true
         range: string
         required: true
@@ -32,6 +33,7 @@ classes:
       spec_type: group
     attributes:
       name:
+        description: The name of this object in the HDMF file hierarchy.
         identifier: true
         range: string
         required: true

@@ -164,6 +164,7 @@ with no ``is_a`` declares a ``name`` slot (``identifier: true``, ``range: string
 .. code-block:: yaml
 
        name:
+         description: The name of this object in the HDMF file hierarchy.
          identifier: true
          range: string
          required: true
