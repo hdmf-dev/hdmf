@@ -586,7 +586,7 @@ class TestHierarchicalTable(TestCase):
         drop_id_columns(hier_df, inplace=True)
         self.assertListEqual(hier_df.columns.to_list(),
                              expected_cols)
-        flat_df = to_hierarchical_dataframe(self.parent_table).reset_index(inplace=False)
+        flat_df = to_hierarchical_dataframe(self.parent_table).reset_index()
         drop_id_columns(flat_df, inplace=True)
         self.assertListEqual(flat_df.columns.to_list(),
                              [('parent_table',                    'p1'),

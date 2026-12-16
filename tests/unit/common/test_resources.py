@@ -1193,7 +1193,7 @@ class TestHERD(TestCase):
         self.child_tsv(external_resources=er)
 
         df = er.entities.to_dataframe()
-        df.at[0, ('keys_idx')] = 10  # Change key_ix 0 to 10
+        df.loc[0, 'keys_idx'] = 10  # Change key_ix 0 to 10
         df.to_csv('./entities.tsv', sep='\t', index=False)
 
         self.zip_child(zip_file='HERD.zip')
