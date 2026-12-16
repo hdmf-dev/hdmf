@@ -1179,7 +1179,8 @@ class TestHERD(TestCase):
 
         self.remove_er_files()
 
-    def test_to_and_from_zip_entity_value_error(self):
+    def test_to_and_from_zip_unrecognized_column_error(self):
+        """Test that from_zip raises an error for a table with a column that is not in the table spec"""
         er = HERD()
         data = Data(name="species", data=['Homo sapiens', 'Mus musculus'])
         file = HERDManagerContainer(name='file')
@@ -1193,12 +1194,13 @@ class TestHERD(TestCase):
         self.child_tsv(external_resources=er)
 
         df = er.entities.to_dataframe()
-        df.at[0, ('keys_idx')] = 10  # Change key_ix 0 to 10
+        df['extra_column'] = 10  # EntityTable has no such column
         df.to_csv('./entities.tsv', sep='\t', index=False)
 
         self.zip_child(zip_file='HERD.zip')
 
-        with self.assertRaises(ValueError):
+        msg = r"unrecognized column\(s\) \{'extra_column'\} for table class EntityTable"
+        with self.assertRaisesRegex(ValueError, msg):
             _ = HERD.from_zip(path='./HERD.zip')
 
         self.remove_er_files()
@@ -1222,7 +1224,8 @@ class TestHERD(TestCase):
 
         self.zip_child(zip_file='HERD.zip')
 
-        with self.assertRaises(ValueError):
+        msg = "Key Index out of range in EntityKeyTable. Please check for alterations."
+        with self.assertRaisesWith(ValueError, msg):
             _ = HERD.from_zip(path='./HERD.zip')
 
         self.remove_er_files()
@@ -1241,12 +1244,13 @@ class TestHERD(TestCase):
         self.child_tsv(external_resources=er)
 
         df = er.entity_keys.to_dataframe()
-        df.at[0, ('entities_idx')] = 10  # Change key_ix 0 to 10
+        df.at[0, ('entities_idx')] = 10  # Change entities_idx 0 to 10
         df.to_csv('./entity_keys.tsv', sep='\t', index=False)
 
         self.zip_child(zip_file='HERD.zip')
 
-        with self.assertRaises(ValueError):
+        msg = "Entity Index out of range in EntityTable. Please check for alterations."
+        with self.assertRaisesWith(ValueError, msg):
             _ = HERD.from_zip(path='./HERD.zip')
 
         self.remove_er_files()
