@@ -18,6 +18,7 @@
 - Fixed a column added to a `DynamicTable` with `add_column` losing the dtype of its own type, such as PyNWB's `TimeSeriesReferenceVectorData`, on write and read. More generally, a subtype in a slot whose spec includes a more general type is now built with the dtype and shape of its own type, and still gets the attributes that the slot adds (#1628). @h-mayorquin @oruebel [#1604](https://github.com/hdmf-dev/hdmf/pull/1604)
 - Fixed `HDF5IO` failing to write a zarr v3 array of strings or bytes, and `H5DataIO` rejecting a zarr v3 array. @h-mayorquin [#1618](https://github.com/hdmf-dev/hdmf/pull/1618)
 - Fixed `HERD.add_ref` appending a duplicate `object_keys` row when called again with the same arguments, so a repeated call showed one annotation as two rows in `to_dataframe()`. @cpruijsen [#1592](https://github.com/hdmf-dev/hdmf/pull/1592)
+- Fixed validation against one namespace reporting a missing data type when a subtype defined in another loaded namespace, e.g., a second extension, is used where its parent type is expected. The validator now looks such a type up in the namespace stored on its builder, among the namespaces of the `NamespaceCatalog` that loaded the namespace being validated. @h-mayorquin [#1612](https://github.com/hdmf-dev/hdmf/pull/1612)
 
 ### Changed
 - The `zarr` optional extra now installs hdmf-zarr 0.14 and zarr v3 on Python 3.12 and newer, instead of zarr v2. The Linux CI jobs pinned to Ubuntu 24.04 in #1614 run on `ubuntu-latest` again. @h-mayorquin [#1619](https://github.com/hdmf-dev/hdmf/pull/1619)
