@@ -935,7 +935,7 @@ class HERD(Container):
                 axis=0,
                 verify_integrity=False)
             # Step 4: Clean up the index and sort columns by table type and name
-            result_df.reset_index(inplace=True, drop=True)
+            result_df = result_df.reset_index(drop=True)
             # ADD files
             file_id_col = []
             files_df = self.files.to_dataframe()
