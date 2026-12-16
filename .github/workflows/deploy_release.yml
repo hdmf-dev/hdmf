@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0  # tags are required for versioneer to determine the version
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.14'
 
@@ -54,7 +54,7 @@ jobs:
         # Publishes to PyPI via OIDC trusted publishing. The hdmf project on PyPI must have a trusted
         # publisher configured for the hdmf-dev/hdmf repository, the deploy_release.yml workflow, and the
         # pypi environment.
-        uses: pypa/gh-action-pypi-publish@v1.14.2
+        uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           skip-existing: true
 

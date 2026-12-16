@@ -13,6 +13,8 @@ from tests.unit.build_tests.test_io_map import Bar
 from tests.unit.helpers.utils import create_test_type_map, CORE_NAMESPACE
 from hdmf.spec import GroupSpec, AttributeSpec, DatasetSpec
 from glob import glob
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import zipfile
 
 try:
@@ -1058,6 +1060,69 @@ class TestHERD(TestCase):
 
         self.remove_er_files()
 
+    def test_to_and_from_zip_in_directory(self):
+        herd = self.setUpContainer()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'HERD.zip'
+            herd.to_zip(path=str(path))
+
+            read = HERD.from_zip(path=str(path))
+            HERD.assert_external_resources_equal(read, herd, check_dtype=False)
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(archive.namelist(), [f'{child.name}.tsv' for child in herd.children])
+            self.assertCountEqual(path.parent.iterdir(), [path])
+
+    def test_zip_operations_preserve_sibling_tables(self):
+        herd = self.setUpContainer()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'HERD.zip'
+            sibling = path.with_name('keys.tsv')
+            sibling.write_text('existing data', encoding='utf-8')
+
+            herd.to_zip(path=str(path))
+            self.assertEqual(sibling.read_text(encoding='utf-8'), 'existing data')
+            with zipfile.ZipFile(path, 'a') as archive:
+                archive.writestr('backup/keys.tsv', 'unrelated nested table')
+            read = HERD.from_zip(path=str(path))
+            HERD.assert_external_resources_equal(read, herd, check_dtype=False)
+            self.assertEqual(sibling.read_text(encoding='utf-8'), 'existing data')
+            self.assertCountEqual(path.parent.iterdir(), [path, sibling])
+
+    def test_from_zip_with_legacy_member_paths(self):
+        herd = self.setUpContainer()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'HERD.zip'
+            with zipfile.ZipFile(path, 'w') as archive:
+                for child in herd.children:
+                    data = child.to_dataframe().to_csv(sep='\t', index=False)
+                    archive.writestr(f'old/path/{child.name}.tsv', data)
+                archive.writestr('unrelated.txt', 'ignored')
+
+            read = HERD.from_zip(path=str(path))
+            HERD.assert_external_resources_equal(read, herd, check_dtype=False)
+            self.assertCountEqual(path.parent.iterdir(), [path])
+
+    def test_from_zip_rejects_ambiguous_legacy_table(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'HERD.zip'
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('first/keys.tsv', 'key\nfirst\n')
+                archive.writestr('second/keys.tsv', 'key\nsecond\n')
+
+            with self.assertRaisesRegex(ValueError, 'Multiple archive members match the HERD table'):
+                HERD.from_zip(path=str(path))
+
+    def test_from_zip_rejects_duplicate_root_table(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'HERD.zip'
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('keys.tsv', 'key\nfirst\n')
+                with self.assertWarnsRegex(UserWarning, 'Duplicate name'):
+                    archive.writestr('keys.tsv', 'key\nsecond\n')
+
+            with self.assertRaisesRegex(ValueError, 'Multiple archive members match the HERD table'):
+                HERD.from_zip(path=str(path))
+
     def test_from_zip_with_type_map(self):
         er = HERD()
         data = Data(name="species", data=['Homo sapiens', 'Mus musculus'])
@@ -1398,6 +1463,26 @@ class TestHERD(TestCase):
                    entity_id='NCBI:txid10090')
 
         self.assertEqual(er.entity_keys.data, [(0, 0)])
+
+    def test_add_ref_same_call_twice(self):
+        # Repeating the same add_ref call is a no-op: the ObjectKeyTable
+        # should not gain a duplicate row
+        er = HERD()
+        data_1 = Data(name='data_name',
+                      data=np.array([('Mus musculus', 9, 81.0), ('Homo sapien', 3, 27.0)],
+                      dtype=[('species', 'U14'), ('age', 'i4'), ('weight', 'f4')]))
+        file = HERDManagerContainer(name='file')
+        data_1.parent = file
+
+        call = dict(container=data_1,
+                    key='Mus musculus',
+                    entity_id='NCBI:txid10090',
+                    entity_uri='https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id=10090')
+        er.add_ref(**call)
+        er.add_ref(**call)
+
+        self.assertEqual(er.object_keys.data, [(0, 0)])
+        self.assertEqual(len(er.to_dataframe()), 1)
 
     def test_resuse_entity_different_key(self):
         # The EntityKeyTable should have two rows: same entity_idx, but different key_idx

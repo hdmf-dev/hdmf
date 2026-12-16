@@ -10,6 +10,7 @@ from hdmf.testing import TestCase
 import h5py
 from abc import ABCMeta, abstractmethod
 import unittest
+import warnings
 import numpy as np
 
 from tests.unit.helpers.utils import CORE_NAMESPACE, create_test_type_map
@@ -846,6 +847,266 @@ class TestConstructUnnamedLinkSubtype(TestCase):
         self.assertIsNotNone(holder.links)
         self.assertEqual(len(holder.links), 1)
         self.assertEqual(holder.links[0].data_type, 'LinkSub')
+
+
+class TestConstructMissingNamedLink(TestCase):
+    """Regression test for #1595.
+
+    A named link that is absent from the file should be left unset on construct. Previously the link was
+    filled with the targets of other links whose type matched its ``target_type``, which became a list of
+    every link in the group once subtypes matched (#1481).
+    """
+
+    def setUp(self):
+        base_spec = GroupSpec(doc='A base type', data_type_def='LinkBase')
+        sub_spec = GroupSpec(doc='A subtype of LinkBase', data_type_def='LinkSub', data_type_inc='LinkBase')
+        holder_spec = GroupSpec(
+            doc='Holds two optional named links',
+            data_type_def='LinkHolder',
+            links=[LinkSpec(doc='any LinkBase', name='source', target_type='LinkBase', quantity='?'),
+                   LinkSpec(doc='a LinkSub', name='other', target_type='LinkSub', quantity='?')],
+        )
+        self.type_map = create_test_type_map([base_spec, sub_spec, holder_spec], {})
+        self.manager = BuildManager(self.type_map)
+
+    def test_construct_missing_named_link(self):
+        target_builder = GroupBuilder(
+            name='target',
+            attributes={'data_type': 'LinkSub', 'namespace': CORE_NAMESPACE, 'object_id': 'target-id'},
+        )
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={'other': LinkBuilder(builder=target_builder, name='other')},
+            attributes={'data_type': 'LinkHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups={'target': target_builder, 'holder': holder_builder})
+        holder = self.manager.construct(holder_builder)
+        self.assertEqual(holder.other.name, 'target')
+        self.assertIsNone(holder.source)
+
+
+class TestConstructNamedLinkStoredUnderOtherName(TestCase):
+    """Regression test for #1626.
+
+    A file written before a link spec was given a name may store the link under another name, e.g., the name
+    of its target. ndx-pose < 0.4.0 stored the camera link of PoseEstimation this way. If exactly one link in
+    the group matches the named link spec, it should be used for it on construct.
+    """
+
+    def setUp(self):
+        base_spec = GroupSpec(doc='A base type', data_type_def='LinkBase')
+        sub_spec = GroupSpec(doc='A subtype of LinkBase', data_type_def='LinkSub', data_type_inc='LinkBase')
+        other_spec = GroupSpec(doc='An unrelated type', data_type_def='LinkOther')
+        holder_spec = GroupSpec(
+            doc='Holds an optional named link and an optional unnamed link',
+            data_type_def='LinkHolder',
+            links=[LinkSpec(doc='a LinkBase', name='device', target_type='LinkBase', quantity='?'),
+                   LinkSpec(doc='a LinkOther', target_type='LinkOther', quantity='?')],
+        )
+        self.type_map = create_test_type_map([base_spec, sub_spec, other_spec, holder_spec], {})
+        self.manager = BuildManager(self.type_map)
+
+    def _construct_holder(self, targets):
+        """Construct a LinkHolder whose links are stored under the names of their targets."""
+        target_builders = {
+            name: GroupBuilder(
+                name=name,
+                attributes={'data_type': data_type, 'namespace': CORE_NAMESPACE, 'object_id': name + '-id'},
+            )
+            for name, data_type in targets.items()
+        }
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=b, name=name) for name, b in target_builders.items()},
+            attributes={'data_type': 'LinkHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups=dict(target_builders, holder=holder_builder))
+        return self.manager.construct(holder_builder)
+
+    def test_single_matching_link(self):
+        msg = ("LinkHolder 'holder' has no link named 'device', so the link 'camera1', the only unclaimed link "
+               "whose target matches the type of 'device', was used for constructor argument 'device'. Reading a "
+               "link under another name is deprecated and will be removed in HDMF 8.0. Upgrading the extension "
+               "may resolve this. If the extension renamed this link, its ObjectMapper should read the old name.")
+        with self.assertWarnsWith(FutureWarning, msg):
+            holder = self._construct_holder({'camera1': 'LinkSub', 'other': 'LinkOther'})
+        self.assertEqual(holder.device.name, 'camera1')
+        self.assertEqual(holder.link_other.name, 'other')
+
+    def test_several_matching_links(self):
+        holder = self._construct_holder({'camera1': 'LinkSub', 'camera2': 'LinkBase'})
+        self.assertIsNone(holder.device)
+
+    def test_no_matching_link(self):
+        holder = self._construct_holder({'other': 'LinkOther'})
+        self.assertIsNone(holder.device)
+
+    def test_no_warning_when_mapper_reads_old_name(self):
+        """An extension whose mapper reads the old link name gets no deprecation warning."""
+
+        class OldNameMapper(ObjectMapper):
+
+            @ObjectMapper.constructor_arg('device')
+            def device_carg(self, builder, manager):
+                link = builder.links.get('device') or builder.links.get('camera1')
+                return ObjectMapper.NO_OVERRIDE if link is None else manager.construct(link.builder)
+
+        self.type_map.register_map(self.type_map.get_dt_container_cls('LinkHolder', CORE_NAMESPACE), OldNameMapper)
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', FutureWarning)
+            holder = self._construct_holder({'camera1': 'LinkSub'})
+        self.assertEqual(holder.device.name, 'camera1')
+
+
+class TestConstructNamedLinkClaimedByUnnamedLinkSpec(TestCase):
+    """A link that an unnamed link spec matches belongs to that spec, not to an absent named link of the same type."""
+
+    def test_link_goes_to_unnamed_link_spec(self):
+        target_spec = GroupSpec(doc='A target type', data_type_def='LinkTarget')
+        holder_spec = GroupSpec(
+            doc='Holds an optional named link and any number of unnamed links with the same target type',
+            data_type_def='ClaimHolder',
+            links=[LinkSpec(doc='a LinkTarget', name='primary', target_type='LinkTarget', quantity='?'),
+                   LinkSpec(doc='any LinkTargets', target_type='LinkTarget', quantity='*')],
+        )
+        manager = BuildManager(create_test_type_map([target_spec, holder_spec], {}))
+        target = GroupBuilder(
+            name='target1',
+            attributes={'data_type': 'LinkTarget', 'namespace': CORE_NAMESPACE, 'object_id': 'target1-id'},
+        )
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={'target1': LinkBuilder(builder=target, name='target1')},
+            attributes={'data_type': 'ClaimHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups={'target1': target, 'holder': holder_builder})
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', FutureWarning)
+            holder = manager.construct(holder_builder)
+        self.assertIsNone(holder.primary)
+        self.assertEqual(list(holder.link_targets), ['target1'])
+        self.assertEqual(holder.link_targets['target1'].name, 'target1')
+
+
+class TestConstructNamedLinksAmbiguousSubtypeLink(TestCase):
+    """A link that two absent named links could claim makes both ambiguous, even if another link matches one of them.
+
+    With absent named links ``device`` (target ``LinkSub``) and ``thing`` (target ``LinkBase``), a link to a
+    ``LinkSub`` could be either of them, so ``thing`` must not be filled with the only other ``LinkBase`` link.
+    """
+
+    def test_both_named_links_stay_unset(self):
+        base_spec = GroupSpec(doc='A base type', data_type_def='LinkBase')
+        sub_spec = GroupSpec(doc='A subtype of LinkBase', data_type_def='LinkSub', data_type_inc='LinkBase')
+        holder_spec = GroupSpec(
+            doc='Holds two optional named links whose target types are related',
+            data_type_def='TwoLinkHolder',
+            links=[LinkSpec(doc='a LinkSub', name='device', target_type='LinkSub', quantity='?'),
+                   LinkSpec(doc='a LinkBase', name='thing', target_type='LinkBase', quantity='?')],
+        )
+        manager = BuildManager(create_test_type_map([base_spec, sub_spec, holder_spec], {}))
+        targets = {
+            'x': GroupBuilder(name='x', attributes={'data_type': 'LinkSub', 'namespace': CORE_NAMESPACE,
+                                                    'object_id': 'x-id'}),
+            'y': GroupBuilder(name='y', attributes={'data_type': 'LinkBase', 'namespace': CORE_NAMESPACE,
+                                                    'object_id': 'y-id'}),
+        }
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=b, name=name) for name, b in targets.items()},
+            attributes={'data_type': 'TwoLinkHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups=dict(targets, holder=holder_builder))
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', FutureWarning)
+            holder = manager.construct(holder_builder)
+        self.assertIsNone(holder.device)
+        self.assertIsNone(holder.thing)
+
+
+class TestConstructNamedLinkFallbackSkipsChildSpecs(TestCase):
+    """A link that is the child of a group spec must not be used for an absent named link.
+
+    A soft link can be the child described by a group or dataset spec, e.g., the camera in
+    ``NwbImageSeries.devices`` of ndx-franklab-novela (DANDI 000115).
+    """
+
+    def _construct_holder(self, child_spec, name):
+        """Construct a ChildHolder whose only content is a soft link named ``name`` to a LinkBase."""
+        holder_spec = GroupSpec(
+            doc='Holds a child group and an optional named link with the same type',
+            data_type_def='ChildHolder',
+            groups=[child_spec],
+            links=[LinkSpec(doc='a LinkBase', name='related_object', target_type='LinkBase', quantity='?')],
+        )
+        type_map = create_test_type_map([GroupSpec(doc='A base type', data_type_def='LinkBase'), holder_spec], {})
+        target = GroupBuilder(
+            name=name, attributes={'data_type': 'LinkBase', 'namespace': CORE_NAMESPACE, 'object_id': 'target-id'}
+        )
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=target, name=name)},
+            attributes={'data_type': 'ChildHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups={name: target, 'holder': holder_builder})
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', FutureWarning)
+            return BuildManager(type_map).construct(holder_builder)
+
+    def test_link_of_unnamed_group_spec(self):
+        holder = self._construct_holder(GroupSpec(doc='children', data_type_inc='LinkBase', quantity='*'), 'child1')
+        self.assertEqual(list(holder.link_bases), ['child1'])
+        self.assertIsNone(holder.related_object)
+
+    def test_link_of_required_named_group_spec(self):
+        holder = self._construct_holder(GroupSpec(doc='result', name='result', data_type_inc='LinkBase'), 'result')
+        self.assertEqual(holder.result.name, 'result')
+        self.assertIsNone(holder.related_object)
+
+
+class TestConstructNamedLinksWithSameTargetType(TestCase):
+    """A link stored under another name must not fill two named link specs with the same target type."""
+
+    def setUp(self):
+        target_spec = GroupSpec(doc='A video type', data_type_def='LinkVideo')
+        holder_spec = GroupSpec(
+            doc='Holds two optional named links with the same target type',
+            data_type_def='VideoHolder',
+            links=[LinkSpec(doc='a LinkVideo', name='source_video', target_type='LinkVideo', quantity='?'),
+                   LinkSpec(doc='a LinkVideo', name='labeled_video', target_type='LinkVideo', quantity='?')],
+        )
+        self.type_map = create_test_type_map([target_spec, holder_spec], {})
+        self.manager = BuildManager(self.type_map)
+
+    def _construct_holder(self, links):
+        """Construct a VideoHolder with links given as {link name: name of the LinkVideo it targets}."""
+        target_builders = {
+            name: GroupBuilder(
+                name=name,
+                attributes={'data_type': 'LinkVideo', 'namespace': CORE_NAMESPACE, 'object_id': name + '-id'},
+            )
+            for name in set(links.values())
+        }
+        holder_builder = GroupBuilder(
+            name='holder',
+            links={name: LinkBuilder(builder=target_builders[target], name=name) for name, target in links.items()},
+            attributes={'data_type': 'VideoHolder', 'namespace': CORE_NAMESPACE, 'object_id': 'holder-id'},
+        )
+        GroupBuilder(name='root', groups=dict(target_builders, holder=holder_builder))
+        return self.manager.construct(holder_builder)
+
+    def test_link_matching_two_absent_named_links(self):
+        """One link that could be either named link is ambiguous, so both stay unset."""
+        holder = self._construct_holder({'raw': 'raw'})
+        self.assertIsNone(holder.source_video)
+        self.assertIsNone(holder.labeled_video)
+
+    def test_link_matching_one_absent_named_link(self):
+        """With source_video present under its own name, the other link can only be labeled_video."""
+        with self.assertWarns(FutureWarning):
+            holder = self._construct_holder({'source_video': 'video1', 'raw': 'video2'})
+        self.assertEqual(holder.source_video.name, 'video1')
+        self.assertEqual(holder.labeled_video.name, 'video2')
 
 
 class TestLinkedContainer(TestCase):
