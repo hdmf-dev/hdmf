@@ -4,6 +4,7 @@ Module for testing functions specific to tables containing DynamicTableRegion co
 
 import warnings
 import numpy as np
+import pandas as pd
 from hdmf.common import DynamicTable, AlignedDynamicTable, VectorData, DynamicTableRegion, VectorIndex
 from hdmf.testing import TestCase
 from hdmf.utils import docval, popargs, get_docval
@@ -593,6 +594,14 @@ class TestHierarchicalTable(TestCase):
                               ('aligned_table', ('aligned_table', 'a1')),
                               ('aligned_table',    ('level0_0', 'tags')),
                               ('aligned_table',    ('level0_0', 'myid'))])
+
+    def test_drop_id_columns_duplicate_names(self):
+        """Test drop_id_columns when several columns are named 'id', e.g., after flattening the column index"""
+        df = pd.DataFrame([[1, 2, 3, 4]], columns=['id', 'a', 'id', 'b'])
+        self.assertListEqual(drop_id_columns(df, inplace=False).columns.to_list(), ['a', 'b'])
+        self.assertListEqual(df.columns.to_list(), ['id', 'a', 'id', 'b'])
+        drop_id_columns(df, inplace=True)
+        self.assertListEqual(df.columns.to_list(), ['a', 'b'])
 
     def test_flatten_column_index(self):
         hier_df = to_hierarchical_dataframe(self.parent_table).reset_index()

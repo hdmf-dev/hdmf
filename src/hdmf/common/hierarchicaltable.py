@@ -219,8 +219,9 @@ def drop_id_columns(**kwargs):
         if __get_col_name(col) == col_name:
             drop_labels.append(col)
     if inplace:
-        # pandas 3.1 deprecates the inplace keyword of DataFrame.drop, so delete the columns directly
-        for label in drop_labels:
+        # pandas 3.1 deprecates the inplace keyword of DataFrame.drop, so delete the columns directly.
+        # del removes all columns with a label, so delete each label once (columns may share a name).
+        for label in dict.fromkeys(drop_labels):
             del dataframe[label]
         return dataframe
     return dataframe.drop(columns=drop_labels)
