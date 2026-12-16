@@ -1,6 +1,6 @@
 # HDMF Changelog
 
-## HDMF 6.3.0 (Upcoming)
+## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
 - Fixed `Pandas4Warning` deprecation warnings with pandas 3.1 from passing `inplace` to `DataFrame.set_index`, `reset_index` and `drop` in `AlignedDynamicTable`, `drop_id_columns` and `HERD.to_dataframe`. @oruebel [#1631](https://github.com/hdmf-dev/hdmf/pull/1631)
