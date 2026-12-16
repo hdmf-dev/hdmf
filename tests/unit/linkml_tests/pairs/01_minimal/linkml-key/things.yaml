@@ -1,0 +1,45 @@
+# This LinkML schema is equivalent to the HDMFSL schema file hdmf/things.yaml.
+
+# LinkML requires this URI for the schema. HDMFSL has no equivalent field.
+id: https://w3id.org/hdmf/test/pairs/minimal/things
+# LinkML requires a name. The reader adds .yaml to this name to make the HDMFSL source file name.
+name: things
+# Equivalent to the title of this file in the HDMFSL namespace schema list.
+title: Things
+# Equivalent to the doc of this file in the HDMFSL namespace schema list.
+description: The types of this namespace.
+
+# Not necessary. LinkML knows the linkml prefix and makes the URIs from id. The convention keeps it.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/minimal/things/
+# Not necessary. LinkML makes the same URIs from id. The convention keeps it.
+default_prefix: things
+
+imports:
+  # Necessary for range string on the name slot. An HDMFSL schema file has no imports.
+  - linkml:types
+  # Not necessary in this file, because Thing uses no HDMFSL dtype. The convention keeps it.
+  - hdmf-linkml-types
+
+# Equivalent to HDMFSL groups and datasets. LinkML uses one map of classes for the two.
+classes:
+
+  # Equivalent to HDMFSL data_type_def.
+  Thing:
+    # Equivalent to HDMFSL doc. HDMF requires it. Thus, the reader gives an error if it is missing.
+    description: An empty group type.
+    annotations:
+      # Shows that this class is an HDMFSL group, not a dataset. The reader gives an error if it is missing.
+      spec_type: group
+    attributes:
+      # HDMFSL has no equivalent. Each HDMF object has a name. LinkML data must have a slot for the name.
+      name:
+        # Not necessary. linkml-lint recommends it. The convention sets this slot.
+        description: The name of this object in the HDMF file hierarchy.
+        # The name is unique only in its list. An HDMF name is also unique only in its parent (decision A).
+        key: true
+        # Necessary. The reader requires a string for the name.
+        range: string
+        # Not necessary. key: true makes the slot required.
+        required: true

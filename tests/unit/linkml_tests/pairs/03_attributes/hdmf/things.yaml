@@ -1,0 +1,26 @@
+groups:
+- data_type_def: Thing
+  doc: A group type with attributes.
+  attributes:
+  - name: description
+    dtype: text
+    doc: A required attribute. In HDMF, an attribute is required if it does not set required to false.
+  - name: count
+    dtype: int32
+    doc: An optional attribute.
+    required: false
+  - name: size
+    dtype: uint
+    doc: A required attribute with a fixed shape.
+    dims:
+    - rows, columns
+    shape:
+    - 2
+  - name: flags
+    dtype: bool
+    doc: An optional attribute. Its length is not fixed.
+    required: false
+    dims:
+    - n
+    shape:
+    - null

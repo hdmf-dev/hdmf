@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-datasets
+  doc: Datasets with names in a group type. The datasets have different quantities and shapes.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

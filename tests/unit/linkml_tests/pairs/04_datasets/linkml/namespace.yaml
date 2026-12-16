@@ -1,0 +1,14 @@
+id: https://w3id.org/hdmf/test/pairs/datasets
+name: pair-datasets
+description: Datasets with names in a group type. The datasets have different quantities and shapes.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pair_datasets: https://w3id.org/hdmf/test/pairs/datasets/
+default_prefix: pair_datasets
+
+imports:
+  - linkml:types
+  - hdmf-linkml-types
+  - things

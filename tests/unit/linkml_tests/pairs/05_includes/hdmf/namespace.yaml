@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-includes
+  doc: Child objects that have a type and no name, with each quantity.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

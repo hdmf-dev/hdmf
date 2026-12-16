@@ -1,0 +1,15 @@
+groups:
+- data_type_def: Container
+  doc: The root group type.
+- data_type_def: Thing
+  data_type_inc: Container
+  doc: A group type. Its parent type is Container.
+- data_type_def: SpecialThing
+  data_type_inc: Thing
+  doc: A group type. Its parent type is Thing.
+datasets:
+- data_type_def: Data
+  doc: The root dataset type.
+- data_type_def: Values
+  data_type_inc: Data
+  doc: A dataset type. Its parent type is Data.

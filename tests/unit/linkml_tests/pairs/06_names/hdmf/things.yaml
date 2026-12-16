@@ -1,0 +1,11 @@
+groups:
+- data_type_def: Container
+  doc: The root group type.
+- data_type_def: Settings
+  data_type_inc: Container
+  doc: A group type. The name of its objects is always settings.
+  name: settings
+- data_type_def: Log
+  data_type_inc: Container
+  doc: A group type. The default name of its objects is log.
+  default_name: log

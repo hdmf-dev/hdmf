@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-inheritance
+  doc: Group types and dataset types that have parent types.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

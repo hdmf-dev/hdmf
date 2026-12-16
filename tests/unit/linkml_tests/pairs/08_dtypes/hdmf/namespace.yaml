@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-dtypes
+  doc: One dataset for each HDMFSL dtype spelling. One more dataset has no dtype.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

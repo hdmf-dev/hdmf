@@ -1,0 +1,53 @@
+id: https://w3id.org/hdmf/test/pairs/inheritance/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/inheritance/things/
+default_prefix: things
+
+imports:
+  - linkml:types
+  - hdmf-linkml-types
+
+classes:
+
+  Container:
+    description: The root group type.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+
+  Thing:
+    description: A group type. Its parent type is Container.
+    is_a: Container
+    annotations:
+      spec_type: group
+
+  SpecialThing:
+    description: A group type. Its parent type is Thing.
+    is_a: Thing
+    annotations:
+      spec_type: group
+
+  Data:
+    description: The root dataset type.
+    annotations:
+      spec_type: dataset
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+
+  Values:
+    description: A dataset type. Its parent type is Data.
+    is_a: Data
+    annotations:
+      spec_type: dataset

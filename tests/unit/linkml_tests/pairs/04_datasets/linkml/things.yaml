@@ -1,0 +1,72 @@
+id: https://w3id.org/hdmf/test/pairs/datasets/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/datasets/things/
+default_prefix: things
+
+imports:
+  - linkml:types
+  - hdmf-linkml-types
+
+classes:
+
+  Thing:
+    description: A group type with named datasets.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      required_scalar:
+        description: A required dataset with no shape.
+        range: float
+        required: true
+        annotations:
+          spec_type: dataset
+      optional_scalar:
+        description: An optional dataset with no shape.
+        range: float
+        annotations:
+          spec_type: dataset
+      matrix:
+        description: A dataset with dimension names. One dimension has a fixed length.
+        range: float
+        required: true
+        array:
+          dimensions:
+            - alias: rows
+            - alias: columns
+              exact_cardinality: 3
+        annotations:
+          spec_type: dataset
+      unnamed_dims:
+        description: A dataset with a shape and no dimension names. HDMF gives the names dim_0 and dim_1.
+        range: int
+        required: true
+        array:
+          dimensions:
+            - exact_cardinality: 2
+            - exact_cardinality: 4
+        annotations:
+          spec_type: dataset
+      points:
+        description: A dataset with one dimension or two dimensions.
+        range: float
+        required: true
+        # LinkML generators ignore an array in any_of (open question).
+        any_of:
+          - array:
+              dimensions:
+                - alias: x
+          - array:
+              dimensions:
+                - alias: x
+                - alias: y
+                  exact_cardinality: 3
+        annotations:
+          spec_type: dataset

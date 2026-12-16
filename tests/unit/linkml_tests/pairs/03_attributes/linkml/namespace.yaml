@@ -1,0 +1,14 @@
+id: https://w3id.org/hdmf/test/pairs/attributes
+name: pair-attributes
+description: Required attributes and optional attributes, with a shape and without a shape.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pair_attributes: https://w3id.org/hdmf/test/pairs/attributes/
+default_prefix: pair_attributes
+
+imports:
+  - linkml:types
+  - hdmf-linkml-types
+  - things

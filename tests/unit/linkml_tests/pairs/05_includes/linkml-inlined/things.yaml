@@ -1,0 +1,84 @@
+id: https://w3id.org/hdmf/test/pairs/includes/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/includes/things/
+default_prefix: things
+
+imports:
+  - linkml:types
+  - hdmf-linkml-types
+
+classes:
+
+  Container:
+    description: The root group type.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+
+  Part:
+    description: A group type. A Thing contains one object of this type.
+    is_a: Container
+    annotations:
+      spec_type: group
+
+  Thing:
+    description: A group type that contains child objects of specified types.
+    is_a: Container
+    annotations:
+      spec_type: group
+    # The slot name of a child without a name is the type name in snake_case.
+    # HDMFSL has separate lists for groups and datasets. Here, spec_type shows the list.
+    attributes:
+      part:
+        description: One Part object. Quantity 1 is the default.
+        range: Part
+        required: true
+        inlined: true
+        annotations:
+          spec_type: group
+      container:
+        description: Zero or one Container object.
+        range: Container
+        inlined: true
+        annotations:
+          spec_type: group
+      data:
+        description: Zero or more Data objects.
+        range: Data
+        multivalued: true
+        inlined: true
+        annotations:
+          spec_type: dataset
+      item:
+        description: One or more Item objects.
+        range: Item
+        required: true
+        multivalued: true
+        inlined: true
+        annotations:
+          spec_type: dataset
+
+  Data:
+    description: The root dataset type.
+    annotations:
+      spec_type: dataset
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+
+  Item:
+    description: A dataset type. A Thing contains one or more objects of this type.
+    is_a: Data
+    annotations:
+      spec_type: dataset

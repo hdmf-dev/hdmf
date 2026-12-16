@@ -1,0 +1,3 @@
+groups:
+- data_type_def: Thing
+  doc: An empty group type.

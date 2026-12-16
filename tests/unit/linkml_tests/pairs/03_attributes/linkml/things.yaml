@@ -1,0 +1,57 @@
+id: https://w3id.org/hdmf/test/pairs/attributes/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/attributes/things/
+default_prefix: things
+
+imports:
+  - linkml:types
+  - hdmf-linkml-types
+
+classes:
+
+  Thing:
+    description: A group type with attributes.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      description:
+        description: A required attribute. In HDMF, an attribute is required if it does not set required to false.
+        range: text
+        # A LinkML slot is optional if it does not set required to true.
+        required: true
+        annotations:
+          spec_type: attribute
+      count:
+        description: An optional attribute.
+        range: int32
+        annotations:
+          spec_type: attribute
+      size:
+        description: A required attribute with a fixed shape.
+        range: uint
+        required: true
+        array:
+          dimensions:
+            # The HDMFSL label is not a valid identifier. Thus, the alias is a valid version of the label.
+            # The description keeps the HDMFSL label.
+            - alias: rows_columns
+              description: rows, columns
+              exact_cardinality: 2
+        annotations:
+          spec_type: attribute
+      flags:
+        description: An optional attribute. Its length is not fixed.
+        range: bool
+        array:
+          dimensions:
+            - alias: n
+        annotations:
+          spec_type: attribute
