@@ -250,7 +250,7 @@ class AlignedDynamicTable(DynamicTable):
             dfs += [category.to_dataframe().reset_index() for category in self.category_tables.values()]
         names = [self.name, ] + list(self.category_tables.keys())
         res = pd.concat(dfs, axis=1, keys=names)
-        res.set_index((self.name, 'id'), drop=True, inplace=True)
+        res = res.set_index((self.name, 'id'), drop=True)
         return res
 
     def __getitem__(self, item):
@@ -314,7 +314,7 @@ class AlignedDynamicTable(DynamicTable):
                    [category[item].reset_index() for category in self.category_tables.values()])
             names = [self.name, ] + list(self.category_tables.keys())
             res = pd.concat(dfs, axis=1, keys=names)
-            res.set_index((self.name, 'id'), drop=True, inplace=True)
+            res = res.set_index((self.name, 'id'), drop=True)
             return res
         elif isinstance(item, str) or item is None:
             if item in self.colnames:

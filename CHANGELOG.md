@@ -1,9 +1,14 @@
 # HDMF Changelog
 
-## HDMF 6.3.0 (Upcoming)
+## HDMF (Upcoming)
 
 ### Fixed
 - Fixed `docval` replacing required shaped arguments with their underlying data instead of preserving the original object. @CAOShurong [#1600](https://github.com/hdmf-dev/hdmf/pull/1600)
+
+## HDMF 6.3.0 (December 16, 2026)
+
+### Fixed
+- Fixed `Pandas4Warning` deprecation warnings with pandas 3.1 from passing `inplace` to `DataFrame.set_index`, `reset_index` and `drop` in `AlignedDynamicTable`, `drop_id_columns` and `HERD.to_dataframe`. @oruebel [#1631](https://github.com/hdmf-dev/hdmf/pull/1631)
 - Fixed `HDF5IO.read_builder` failing to read scalar object references to datasets or groups. Scalar references now use the common reference resolver and preserve the object-reference dtype. @CAOShurong [#1599](https://github.com/hdmf-dev/hdmf/pull/1599)
 - Fixed reading named links. An absent optional named link is no longer filled with every link in the group that matches its `target_type`, which raised `ConstructError` (#1595). If the group has no link with the spec's name, a link stored under another name, e.g., the camera link of `PoseEstimation` in files written with ndx-pose < 0.4.0, is used only if it is the only unclaimed link that matches. This fallback raises a `FutureWarning` and will be removed in HDMF 8.0. @bendichter @oruebel [#1598](https://github.com/hdmf-dev/hdmf/pull/1598) [#1627](https://github.com/hdmf-dev/hdmf/pull/1627)
 - Fixed reading a scalar numeric attribute that a backend returns as a Python `int`, `float`, or `bool`, such as any attribute read from Zarr, which raised `ConstructError` for an `int64` attribute of a generated class. On read, such a value is now cast to the numpy type of the spec dtype when the spec dtype holds it exactly, e.g., `3` to `np.int64(3)` for an `int64` attribute, so that it reads the same as from HDF5. Generated classes now also accept a Python `int` for an `int64` or `long` attribute, which is written as `int64`. @bendichter [#1594](https://github.com/hdmf-dev/hdmf/pull/1594)
@@ -19,6 +24,7 @@
 - Fixed a column added to a `DynamicTable` with `add_column` losing the dtype of its own type, such as PyNWB's `TimeSeriesReferenceVectorData`, on write and read. More generally, a subtype in a slot whose spec includes a more general type is now built with the dtype and shape of its own type, and still gets the attributes that the slot adds (#1628). @h-mayorquin @oruebel [#1604](https://github.com/hdmf-dev/hdmf/pull/1604)
 - Fixed `HDF5IO` failing to write a zarr v3 array of strings or bytes, and `H5DataIO` rejecting a zarr v3 array. @h-mayorquin [#1618](https://github.com/hdmf-dev/hdmf/pull/1618)
 - Fixed `HERD.add_ref` appending a duplicate `object_keys` row when called again with the same arguments, so a repeated call showed one annotation as two rows in `to_dataframe()`. @cpruijsen [#1592](https://github.com/hdmf-dev/hdmf/pull/1592)
+- Fixed validation against one namespace reporting a missing data type when a subtype defined in another loaded namespace, e.g., a second extension, is used where its parent type is expected. The validator now looks such a type up in the namespace stored on its builder, among the namespaces of the `NamespaceCatalog` that loaded the namespace being validated. @h-mayorquin [#1612](https://github.com/hdmf-dev/hdmf/pull/1612)
 
 ### Changed
 - The `zarr` optional extra now installs hdmf-zarr 0.14 and zarr v3 on Python 3.12 and newer, instead of zarr v2. The Linux CI jobs pinned to Ubuntu 24.04 in #1614 run on `ubuntu-latest` again. @h-mayorquin [#1619](https://github.com/hdmf-dev/hdmf/pull/1619)
