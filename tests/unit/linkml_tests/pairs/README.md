@@ -21,6 +21,9 @@ identical. The test compares these items:
 - The specs of each source file, before HDMF resolves the parent types.
 - The spec of each type, after HDMF resolves the parent types.
 
+The test also loads each `linkml*/` folder with the LinkML `SchemaView`, as LinkML itself reads it.
+This check finds an import, a parent class or a slot range that is not correct.
+
 To add a pair, make a new directory with an `hdmf/` folder and a `linkml/` folder. The test finds
 the new pair automatically.
 
@@ -36,9 +39,10 @@ the new pair automatically.
 | `08_dtypes` | Each HDMFSL dtype spelling, and a dataset with no dtype (`AnyType`) | `linkml-date-or-datetime`: `date` and `datetime` use range `isodatetime` (a `date_or_datetime`) and a `dtype` annotation. The `linkml/` folder uses the built-in LinkML `date` and `datetime`. Each built-in type accepts only one of the two forms that HDMF accepts (open question about dates). This variant has its own `hdmf-linkml-types.yaml` |
 
 Each pair has its own namespace, `pair-<feature>`, and one schema file, `things.yaml`. The LinkML
-folders import `hdmf-linkml-types` from `../fixtures/`. The test gives its location to
-`LinkMLSpecReader` with an `importmap`. Thus, each pair does not need a copy of the file. A variant
-that changes the dtype types has its own `hdmf-linkml-types.yaml`. The test uses that copy.
+folders import `../../../fixtures/hdmf-linkml-types`. LinkML reads an import without a prefix as a
+path from the folder of the schema. Thus, each folder loads with all LinkML tools, for example
+`linkml-lint`, and each pair does not need a copy of the file. A variant that changes the dtype
+types has its own `hdmf-linkml-types.yaml` and imports it with the name `hdmf-linkml-types`.
 
 These differences occur in all the pairs:
 

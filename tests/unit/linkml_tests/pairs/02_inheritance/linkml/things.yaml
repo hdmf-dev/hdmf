@@ -1,15 +1,6 @@
 id: https://w3id.org/hdmf/test/pairs/inheritance/things
 name: things
 
-prefixes:
-  linkml: https://w3id.org/linkml/
-  things: https://w3id.org/hdmf/test/pairs/inheritance/things/
-default_prefix: things
-
-imports:
-  - linkml:types
-  - hdmf-linkml-types
-
 classes:
 
   Container:

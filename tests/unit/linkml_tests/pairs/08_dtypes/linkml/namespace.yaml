@@ -10,5 +10,5 @@ default_prefix: pair_dtypes
 
 imports:
   - linkml:types
-  - hdmf-linkml-types
+  - ../../../fixtures/hdmf-linkml-types
   - things

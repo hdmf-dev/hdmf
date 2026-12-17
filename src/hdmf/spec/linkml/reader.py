@@ -205,6 +205,9 @@ class LinkMLSpecReader(SpecReader):
         namespace['schema'] = []
         for import_name in schema.imports:
             imported = view.schema_map[import_name]
+            # linkml:types and hdmf-linkml-types define the types that the ranges use. The reader
+            # uses these types (refer to _SchemaConverter). But HDMFSL has its dtypes in the language,
+            # not in a schema file. Thus, these imports do not get an entry in the HDMFSL schema list.
             if import_name.startswith("linkml:") or imported.name == TYPES_SCHEMA_NAME:
                 continue
             source = imported.name + ".yaml"

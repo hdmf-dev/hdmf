@@ -19,10 +19,13 @@ prefixes:
 default_prefix: pair_minimal
 
 imports:
-  # The built-in LinkML types (string, float, and others). This is not an HDMFSL schema file. Thus, the reader ignores it.
+  # The built-in LinkML types, for example string for the name slot.
+  # The reader uses these types, but it does not add this import to the HDMFSL schema list.
   - linkml:types
-  # The HDMFSL dtypes as LinkML types. This is not an HDMFSL schema file. Thus, the reader ignores it.
-  - hdmf-linkml-types
+  # The HDMFSL dtypes as LinkML types. A LinkML range must have a definition, so this file is necessary.
+  # HDMFSL has these dtypes in the language, not in a schema file. Thus, the reader uses these types
+  # to read each range, but it does not add this import to the HDMFSL schema list.
+  - ../../../fixtures/hdmf-linkml-types
   # Equivalent to the HDMFSL schema list. Each other import is a schema file, in the same sequence. "things" is things.yaml.
   - things
 

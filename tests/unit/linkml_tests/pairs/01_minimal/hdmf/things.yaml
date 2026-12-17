@@ -1,3 +1,4 @@
 groups:
 - data_type_def: Thing
+  # No data_type_inc, this is a root type (valid HDMF)
   doc: An empty group type.

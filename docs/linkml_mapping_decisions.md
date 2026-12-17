@@ -5,7 +5,7 @@ This comment collects the choices in these conventions that the group should con
 There are two kinds of item:
 
 - **Decisions for the team** (A, B): both options work for the `Spec` round trip. The choice affects what LinkML data looks like and how other LinkML tools treat it.
-- **Open questions** (1–7): not decided yet. None of them changes the round trip for the test namespace, but each becomes harder to change once more schemas and code exist.
+- **Open questions** (1–8): not decided yet. None of them changes the round trip for the test namespace, but each becomes harder to change once more schemas and code exist.
 
 The last section compares these conventions with [nwb-linkml](https://github.com/p2p-ld/nwb-linkml), which translates the same schemas to LinkML, and notes where it bears on the items above.
 
@@ -20,6 +20,7 @@ The last section compares these conventions with [nwb-linkml](https://github.com
 | 5 | Verbatim dimension aliases | No | A generator that needs identifiers |
 | 6 | The reserved `name` slot | Only on a collision | Converting extensions |
 | 7 | Annotation tag names (`spec_type`) | No | More annotations are added |
+| 8 | `prefixes` and `default_prefix`: keep or remove | No, but the `linkml` prefix affects some generators | Users run LinkML generators on the schemas |
 
 ---
 
@@ -109,7 +110,9 @@ These URIs end up in RDF, JSON-LD and OWL output and in anyone's data that uses 
 
 ### 2. Where `hdmf-linkml-types` lives
 
-**Now:** each schema imports it by local name (`imports: [hdmf-linkml-types]`), which LinkML resolves as a file next to the importing schema ([local imports](https://linkml.io/linkml/schemas/imports.html#local-imports)).
+**Why the import is necessary:** a LinkML range must have a definition. `hdmf-linkml-types` defines the HDMFSL dtypes (for example `uint32`) as LinkML types. HDMFSL has these dtypes in the language, not in a schema file. Thus, the reader uses these types to read each range, but it does not add this import to the HDMFSL `schema` list. The reader finds the types schema by its schema name, not by the import text. Thus, the import can be a name, a relative path, or a URI.
+
+**Now:** each schema in `fixtures/` imports it by local name (`imports: [hdmf-linkml-types]`), which LinkML resolves as a file next to the importing schema ([local imports](https://linkml.io/linkml/schemas/imports.html#local-imports)). The test pairs in `tests/unit/linkml_tests/pairs/` import one copy with a relative path (`../../../fixtures/hdmf-linkml-types`).
 
 **The issue.** This works for one namespace in one folder. Once several namespaces each carry their own copy, it can go wrong:
 
@@ -123,6 +126,7 @@ If the copies differ, a schema can validate in one setup and not another, with n
 | Option | Import looks like | For | Against |
 |---|---|---|---|
 | Copy next to each namespace (current) | `hdmf-linkml-types` | Self-contained folders; works today | Copies can drift apart |
+| Relative path to one copy (test pairs) | `../../../fixtures/hdmf-linkml-types` | One copy; all LinkML tools find it with no import map | Correct only in one repository; each folder has a different path |
 | One copy shipped in the HDMF package | `hdmf-linkml-types`, mapped to the packaged file | One source of truth, versioned with HDMF | Non-HDMF LinkML tools need to be told where it is |
 | One copy published at its URI | `https://w3id.org/hdmf/hdmf-linkml-types` | Any LinkML tool can fetch it | Depends on question 1; needs the network unless cached |
 
@@ -235,6 +239,61 @@ annotations:                 annotations:
 | CURIE, e.g. `hdmf:spec_type` | Formally namespaced; linked-data friendly | Every schema must declare the `hdmf:` prefix; colons in keys are easy to mistype |
 
 This is cheap to change now and gets more expensive with each annotation added; more are likely (e.g. for dtype spellings or long-form `quantity`).
+
+### 8. `prefixes` and `default_prefix`: keep or remove
+
+**Now:** each namespace schema and each file schema has these fields. An example from the namespace schema of the `02_inheritance` pair:
+
+```yaml
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pair_inheritance: https://w3id.org/hdmf/test/pairs/inheritance/
+default_prefix: pair_inheritance
+```
+
+HDMFSL has no equivalent fields. HDMFSL does not give a URI to a type. A type is identified by its namespace name and its type name.
+
+**What each part does.** A prefix is a short name for the start of a URI. LinkML uses it to expand a CURIE (a short URI, for example `linkml:types`) to a full URI ([URIs and mappings](https://linkml.io/linkml/schemas/uris-and-mappings.html)).
+
+- `linkml: https://w3id.org/linkml/` expands the import `linkml:types`. Some tools need it (refer to the results below).
+- `pair_inheritance: ...` is the short name for the URIs of this schema.
+- `default_prefix` gives the start of the URI of each class and slot in the schema. If it is missing, LinkML uses the schema `id` and adds `/`.
+
+**What changes if they are removed (checked).** The test used the `02_inheritance` pair in four forms: all the fields, only the `linkml` prefix, no fields, and a prefix name with a hyphen.
+
+| Tool | All the fields | Only the `linkml` prefix | No fields |
+|---|---|---|---|
+| `LinkMLSpecReader` and the pair test | Pass | Pass | Pass |
+| `SchemaView` | Loads | Loads | Loads |
+| `linkml-lint` | No problems | No problems | No problems |
+| `gen-pydantic`, `gen-json-schema`, `gen-owl`, `gen-shacl` | Work | Work | Work |
+| `gen-python`, `gen-jsonld-context` | Work | Work | Fail: `Unknown CURIE prefix: linkml` |
+| Full URI of `Thing` | `.../pairs/inheritance/things/Thing` | Same | Same |
+| URI in the generated output | Short: `things:Thing` | Full: `<https://w3id.org/hdmf/test/pairs/inheritance/things/Thing>` (OWL), `things/Thing` (JSON-LD) | Same as the column to the left |
+
+Results:
+
+- The `linkml` prefix is necessary in each schema that imports `linkml:types`, if users run `gen-python` or `gen-jsonld-context`. `SchemaView` knows the `linkml` prefix, but these two generators do not. Each file schema must also have it, not only the namespace schema.
+- The prefix of the schema and `default_prefix` are not necessary. Without them, the URIs are the same. Only the generated output changes: it has full URIs, not the short form.
+- A prefix name with a hyphen (`pair-inheritance`) passes `linkml-lint` and works with all the generators above. Thus, `docs/source/linkml-mapping.rst` does not have to change `-` to `_` in a prefix name.
+
+**A risk when the fields are kept.** The schema `id` and the URI of the schema prefix contain the same text. If one changes and the other does not, the URIs of the classes and slots change, and no tool gives an error.
+
+**When the prefixes are useful in HDMF.** The reader and the HDMF round trip never use them. They are useful only in these cases:
+
+- **Linked-data output.** The RDF, OWL, SHACL, and JSON-LD generators use the prefixes to write short URIs. The output is easier to read, but its meaning does not change. Question 1 (permanent URIs) has more effect here than the prefixes.
+- **CURIEs in the schema.** A schema that has a CURIE must declare its prefix. For example: `exact_mappings: [nwb:TimeSeries]`, `class_uri`, `slot_uri`, `see_also`, a CURIE annotation tag such as `hdmf:spec_type` (question 7), or `contributors` (each item must be a URI or a CURIE). The current conventions use none of these.
+- **Imports by URI.** An import such as `hdmf_common:table` uses a prefix to find a schema at a URI. This can be an option for question 2 and for imports between namespaces.
+
+An undeclared CURIE does not cause an error. We added `exact_mappings: [nwb:Thing]` without an `nwb` prefix. `linkml-lint` found no problems, and `gen-owl` wrote the incorrect URI `<nwb:Thing>`. With the `nwb` prefix, it wrote `<https://w3id.org/nwb/Thing>`.
+
+| Option | For | Against |
+|---|---|---|
+| Keep all the fields (current) | Same as the LinkML templates and most published schemas; short URIs in generated output; ready for CURIEs | More text in each file; the prefix URI and the `id` can become different |
+| Keep only `prefixes: {linkml: https://w3id.org/linkml/}` | All tested tools work; same URIs; nothing can become different from the `id` | Full URIs in generated output; a schema that later uses a CURIE must add its prefix |
+| Remove all the fields | Shortest files | `gen-python` and `gen-jsonld-context` fail |
+
+**To decide:** keep all the fields, or keep only the `linkml` prefix? Do not remove all the fields. If the team later uses CURIEs (question 7, mappings to NWB terms, or imports by URI), each schema must declare those prefixes.
 
 ---
 

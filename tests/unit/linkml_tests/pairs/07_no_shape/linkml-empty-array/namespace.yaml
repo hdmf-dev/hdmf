@@ -10,5 +10,5 @@ default_prefix: pair_no_shape
 
 imports:
   - linkml:types
-  - hdmf-linkml-types
+  - ../../../fixtures/hdmf-linkml-types
   - things

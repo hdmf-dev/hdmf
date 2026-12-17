@@ -4,8 +4,8 @@ Each directory in ``pairs/`` covers one feature. Its ``hdmf/`` folder holds the 
 and its ``linkml/`` folder the equivalent LinkML definition. A folder named ``linkml-<variant>/``
 holds another way of writing the LinkML that is under discussion, such as ``linkml-key/`` for the
 name slot as a key instead of an identifier. Every LinkML folder must give the same specs as the
-HDMFSL folder, compared as JSON. A LinkML folder uses ``fixtures/hdmf-linkml-types.yaml`` unless
-it has its own copy, as a variant that changes the dtype types does. See ``pairs/README.md``.
+HDMFSL folder, compared as JSON. Each LinkML folder imports ``hdmf-linkml-types`` with a relative
+path, so the folder loads without an import map. See ``pairs/README.md``.
 """
 
 import json
@@ -17,6 +17,8 @@ from hdmf.spec import NamespaceCatalog
 from hdmf.spec.namespace import YAMLSpecReader
 
 try:
+    from linkml_runtime.utils.schemaview import SchemaView
+
     from hdmf.spec.linkml import LinkMLSpecReader
 
     REQUIREMENTS_INSTALLED = True
@@ -27,7 +29,6 @@ pytestmark = pytest.mark.skipif(not REQUIREMENTS_INSTALLED, reason="optional Lin
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PAIRS_DIR = os.path.join(HERE, "pairs")
-TYPES_SCHEMA = os.path.join(HERE, "fixtures", "hdmf-linkml-types")
 
 
 def linkml_folders():
@@ -63,18 +64,57 @@ def to_json(data):
     return json.dumps(data, indent=2, sort_keys=True)
 
 
+def load_pair(pair, variant):
+    """Load the HDMFSL folder and one LinkML folder of a pair. Return the two JSON-ready results."""
+    hdmf_folder = os.path.join(PAIRS_DIR, pair, "hdmf")
+    hdmfsl = load(hdmf_folder, YAMLSpecReader(indir=hdmf_folder))
+    linkml = load(os.path.join(PAIRS_DIR, pair, variant), LinkMLSpecReader())
+    return hdmfsl, linkml
+
+
+def compared_items(hdmfsl, linkml):
+    """Return (label, HDMFSL JSON, LinkML JSON) for each item that the test compares.
+
+    The items are the namespace, the specs of each source file before HDMF resolves the parent
+    types, and the spec of each type after HDMF resolves the parent types. If one side does not
+    have an item, its JSON is null.
+    """
+    items = [("namespace", to_json(hdmfsl["namespace"]), to_json(linkml["namespace"]))]
+    for key, what in (("sources", "specs as written"), ("resolved", "spec with parent types resolved")):
+        for name in sorted(set(hdmfsl[key]) | set(linkml[key])):
+            items.append(("%s (%s)" % (name, what), to_json(hdmfsl[key].get(name)), to_json(linkml[key].get(name))))
+    return items
+
+
 @pytest.mark.parametrize("pair, variant", linkml_folders())
 def test_linkml_equals_hdmfsl(pair, variant):
-    hdmfsl = load(os.path.join(PAIRS_DIR, pair, "hdmf"), YAMLSpecReader(indir=os.path.join(PAIRS_DIR, pair, "hdmf")))
-    folder = os.path.join(PAIRS_DIR, pair, variant)
-    if os.path.exists(os.path.join(folder, "hdmf-linkml-types.yaml")):
-        # the variant changes the dtype types, so SchemaView finds its own copy next to the schemas
-        reader = LinkMLSpecReader()
-    else:
-        reader = LinkMLSpecReader(importmap={"hdmf-linkml-types": TYPES_SCHEMA})
-    linkml = load(folder, reader)
+    hdmfsl, linkml = load_pair(pair, variant)
     assert hdmfsl["resolved"], "the pair defines no types"
-    assert to_json(linkml) == to_json(hdmfsl)
+    for label, hdmfsl_json, linkml_json in compared_items(hdmfsl, linkml):
+        assert linkml_json == hdmfsl_json, label
+
+
+def check_linkml_schema(folder):
+    """Load the LinkML folder with SchemaView, as LinkML itself reads it. Return the classes.
+
+    SchemaView reads each import and each parent class when it resolves the slots of a class.
+    Thus, this finds an import or a parent class that is not correct. SchemaView does not check
+    a slot range, so this makes sure that each range is a known class, type or enum.
+    """
+    view = SchemaView(os.path.join(folder, "namespace.yaml"))
+    classes = list(view.all_classes())
+    assert classes, "the schema defines no classes"
+    known = set(classes) | set(view.all_types()) | set(view.all_enums())
+    for c in classes:
+        for slot in view.class_induced_slots(c):
+            assert slot.range is None or slot.range in known, "%s.%s: unknown range %s" % (c, slot.name, slot.range)
+    return view.schema.name, classes
+
+
+@pytest.mark.parametrize("pair, variant", linkml_folders())
+def test_linkml_schema_loads(pair, variant):
+    """LinkML itself can read the LinkML folder, not only LinkMLSpecReader."""
+    check_linkml_schema(os.path.join(PAIRS_DIR, pair, variant))
 
 
 def test_every_pair_is_complete():

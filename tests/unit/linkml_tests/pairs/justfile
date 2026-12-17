@@ -1,0 +1,115 @@
+# Load the HDMFSL namespace and the LinkML schemas of one pair.
+#
+# From this folder:
+#   just                   # list the recipes
+#   just verify 01_minimal # load and compare 01_minimal/hdmf and each 01_minimal/linkml*/ folder
+#   just verify 01_minimal --json  # also print the JSON that the recipe compares
+#   just all               # verify each pair, and show the output of a pair only if it fails
+#
+# The "verify" recipe loads each folder of the pair. Then it compares the HDMF spec JSON of hdmf/
+# with the HDMF spec JSON of each linkml*/ folder, item by item, and prints the result of each item.
+# It uses the same comparison as test_pairs.py. To run the comparison as a pytest test:
+#   just test 01_minimal
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
+
+root := justfile_directory() / "../../../.."
+python := root / ".venv/bin/python"
+
+# List the recipes
+[private]
+default:
+    @just --justfile "{{justfile()}}" --list --unsorted
+
+# Load one pair folder (e.g. 01_minimal), and compare the HDMF spec JSON of hdmf/ and each linkml*/ folder.
+# Add --json to also print the JSON that the recipe compares.
+verify target *flags: _venv
+    #!{{python}}
+    import difflib
+    import os
+    import sys
+
+    # test_pairs.py has the checks. The recipe uses them, so the recipe and the test do the same checks.
+    sys.path.insert(0, os.path.dirname("{{justfile_directory()}}"))
+    from test_pairs import PAIRS_DIR, check_linkml_schema, compared_items, linkml_folders, load_pair
+
+    name = "{{target}}".rstrip("/")
+    show_json = "--json" in "{{flags}}".split()
+    variants = [v for p, v in linkml_folders() if p == name]
+    if not variants:
+        sys.exit(f"No pair folder with a linkml folder: {name}")
+
+    print(f"== Pair {name}")
+    failed = []
+    for variant in variants:
+        print(f"-- Load hdmf/ and {variant}/")
+        schema, classes = check_linkml_schema(os.path.join(PAIRS_DIR, name, variant))
+        print(f"✅ OK    {variant}/ (SchemaView): schema {schema}, classes {', '.join(classes)}")
+        hdmfsl, linkml = load_pair(name, variant)
+        for label, data in (("hdmf/ (YAMLSpecReader)", hdmfsl), (f"{variant}/ (LinkMLSpecReader)", linkml)):
+            print(f"✅ OK    {label}: namespace {data['namespace']['name']}, types {', '.join(data['resolved'])}")
+
+        print(f"-- Compare the HDMF spec JSON of hdmf/ and {variant}/")
+        items = compared_items(hdmfsl, linkml)
+        different = 0
+        for label, hdmfsl_json, linkml_json in items:
+            if hdmfsl_json == linkml_json:
+                print(f"✅ SAME  {label}")
+                if show_json:
+                    print("         " + hdmfsl_json.replace("\n", "\n         "))
+            else:
+                different += 1
+                print(f"   DIFF  {label}")
+                diff = difflib.unified_diff(hdmfsl_json.splitlines(), linkml_json.splitlines(),
+                                            "hdmf/", f"{variant}/", lineterm="")
+                print("         " + "\n         ".join(diff))
+        if different:
+            failed.append(variant)
+            print(f"   FAIL  {variant}/: {different} of {len(items)} items are different from hdmf/")
+        else:
+            print(f"🎉 PASS  {variant}/: all {len(items)} items are the same as hdmf/")
+    if failed:
+        sys.exit(1)
+
+# Verify each pair. Show a green dot for a pair that passes and a red F for a pair that fails.
+# Show the output of a pair only if it fails. To see the output of one pair, use "just verify <pair>".
+all: _venv
+    #!/usr/bin/env bash
+    set -uo pipefail
+    cd "{{justfile_directory()}}"
+    logs="$(mktemp -d)"
+    trap 'rm -rf "$logs"' EXIT
+    passed=0
+    failed=()
+    # Use colours only in a terminal, as pytest does
+    if [ -t 1 ]; then green=$'\033[32m' red=$'\033[31m' reset=$'\033[0m'; else green="" red="" reset=""; fi
+    for pair in */; do
+        pair="${pair%/}"
+        if just --justfile "{{justfile()}}" verify "$pair" >"$logs/$pair.log" 2>&1; then
+            passed=$((passed + 1))
+            printf '%s.%s' "$green" "$reset"
+        else
+            failed+=("$pair")
+            printf '%sF%s' "$red" "$reset"
+        fi
+    done
+    echo
+    for pair in ${failed[@]+"${failed[@]}"}; do
+        echo
+        cat "$logs/$pair.log"
+    done
+    if [ ${#failed[@]} -gt 0 ]; then
+        echo "   FAIL  ${#failed[@]} of $((passed + ${#failed[@]})) pairs are different: ${failed[*]}"
+        exit 1
+    fi
+    echo "🎉 PASS  all $passed [LinkML, HDMFSL] pairs give the same specs as hdmf/"
+
+# Compare the HDMFSL specs and the LinkML specs of one pair (or all pairs) with test_pairs.py
+test target="" *args: _venv
+    cd "{{root}}" && "{{python}}" -m pytest tests/unit/linkml_tests/test_pairs.py -k "{{target}}" "${@:2}"
+
+# Create the repository .venv with the linkml extra if necessary (uses the recipe in tests/justfile)
+[private]
+_venv:
+    @just --justfile "{{root}}/tests/justfile" _venv

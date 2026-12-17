@@ -1,26 +1,42 @@
-# This LinkML schema is equivalent to the HDMFSL schema file hdmf/things.yaml.
+# This LinkML schema is equivalent to the HDMFSL schema file ../hdmf/things.yaml
+# The integration tests compare the HDMF spec JSONs generated from the HDMFSL schema
+# and the LinkML schema for equivalence.
+
 
 # LinkML requires this URI for the schema. HDMFSL has no equivalent field.
+# The path element `minimal/things` is a stable namespace identifier and must not change.
 id: https://w3id.org/hdmf/test/pairs/minimal/things
 # LinkML requires a name. The reader adds .yaml to this name to make the HDMFSL source file name.
 name: things
+
+###############################################################
+# Other metadata
+###############################################################
+
 # Equivalent to the title of this file in the HDMFSL namespace schema list.
 title: Things
 # Equivalent to the doc of this file in the HDMFSL namespace schema list.
 description: The types of this namespace.
 
-# Not necessary. LinkML knows the linkml prefix and makes the URIs from id. The convention keeps it.
+# Not necessary for this test. LinkML knows the linkml prefix and makes the URIs from id. The convention keeps it.
 prefixes:
   linkml: https://w3id.org/linkml/
   things: https://w3id.org/hdmf/test/pairs/minimal/things/
 # Not necessary. LinkML makes the same URIs from id. The convention keeps it.
 default_prefix: things
 
+# Not necessary for this test. 
 imports:
-  # Necessary for range string on the name slot. An HDMFSL schema file has no imports.
+  # Necessary for range string on the name slot. An HDMFSL schema file has no imports
+  # The linkml: part is expanded to https://w3id.org/linkml/ from the prefixes section above.
   - linkml:types
-  # Not necessary in this file, because Thing uses no HDMFSL dtype. The convention keeps it.
-  - hdmf-linkml-types
+  # Not necessary in this file, because Thing uses no HDMFSL dtype, but included here for completeness,
+  # as other pairs use it
+  - ../../../fixtures/hdmf-linkml-types
+
+###############################################################
+# Classes are the main organization unit for data
+###############################################################
 
 # Equivalent to HDMFSL groups and datasets. LinkML uses one map of classes for the two.
 classes:

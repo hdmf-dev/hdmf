@@ -20,7 +20,7 @@ imports:
   # Necessary for range string on the name slot. An HDMFSL schema file has no imports.
   - linkml:types
   # Not necessary in this file, because Thing uses no HDMFSL dtype. The convention keeps it.
-  - hdmf-linkml-types
+  - ../../../fixtures/hdmf-linkml-types
 
 # Equivalent to HDMFSL groups and datasets. LinkML uses one map of classes for the two.
 classes:

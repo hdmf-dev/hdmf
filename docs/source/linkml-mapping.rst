@@ -320,10 +320,14 @@ schema files. It maps to the namespace-level LinkML schema:
 - ``full_name`` → schema ``title``.
 - The ``schema:`` list (the ``source:`` files) → ``imports`` of the corresponding
   per-file LinkML schemas, in the same order. The namespace schema also imports
-  ``linkml:types`` and ``hdmf-linkml-types``; every other import is a per-file schema. The
-  reader rebuilds the ``schema:`` list from the imports in declared order, skipping those
-  two, and recovers each ``source`` by adding ``.yaml`` to the per-file schema name
-  (``base`` → ``base.yaml``).
+  ``linkml:types`` and ``hdmf-linkml-types``. These two schemas define the types that the
+  ranges use, so they are necessary. But HDMFSL has its dtypes in the language, not in a
+  schema file. Thus, the reader uses these types to read each range, but it does not add
+  these two imports to the ``schema:`` list. Each other import is a per-file schema. The
+  reader makes the ``schema:`` list from these imports, in the same sequence. It adds
+  ``.yaml`` to each per-file schema name to make the ``source`` (``base`` → ``base.yaml``).
+  The reader finds ``hdmf-linkml-types`` by its schema name, not by the import text. Thus,
+  the import can be a name, a relative path, or a URI.
 - ``author`` and ``contact`` (positionally one-to-one in HDMFSL) have no native LinkML
   schema field. LinkML annotation values accept structured data, not just scalars, so the
   two lists are merged and preserved in a single ``authors`` annotation whose value is a
@@ -419,6 +423,9 @@ namespace.
   to its own schemas. Once several namespaces are loaded together, separate copies of a
   schema with the same name can differ silently. Options: one copy shipped inside the HDMF
   package and mapped with ``SchemaView``'s ``importmap``, or one copy published at its URI.
+  The test pairs in ``tests/unit/linkml_tests/pairs/`` use a third option: a relative path
+  to one copy (``../../../fixtures/hdmf-linkml-types``). This option is correct only in one
+  repository, because the path is different from each folder.
 - **"No shape" semantics.** A slot without ``array`` holds a scalar in LinkML. HDMF's
   validator accepts any shape when a spec has no ``shape``: ``check_shape(None, ...)``
   returns ``True`` for a scalar and for an array. The mapping is lossless for ``Spec``, but
