@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF (Upcoming)
+
+### Fixed
+- Fixed `docval` replacing required shaped arguments with their underlying data instead of preserving the original object. @CAOShurong [#1600](https://github.com/hdmf-dev/hdmf/pull/1600)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
