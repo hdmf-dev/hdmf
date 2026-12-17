@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed `DynamicTableRegion` accepting out-of-bounds indices when the linked `DynamicTable` has no rows. An empty table is falsy, so the bounds check was skipped. @ARYAMANN7279 [#1634](https://github.com/hdmf-dev/hdmf/pull/1634)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
