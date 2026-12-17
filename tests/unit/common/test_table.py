@@ -1598,6 +1598,17 @@ class TestDynamicTableRegion(TestCase):
         with self.assertRaises(IndexError):
             DynamicTableRegion(name='dtr', data=[0, 1, 2, 2, 5], description='desc', table=table)
 
+    def test_init_out_of_bounds_empty_table(self):
+        table = DynamicTable(name='empty', description='an empty table')
+        with self.assertRaises(IndexError):
+            DynamicTableRegion(name='dtr', data=[0], description='desc', table=table)
+
+    def test_add_row_out_of_bounds_empty_table(self):
+        table = DynamicTable(name='empty', description='an empty table')
+        dtr = DynamicTableRegion(name='dtr', data=[], description='desc', table=table)
+        with self.assertRaises(IndexError):
+            dtr.add_row(0)
+
     def test_init_out_of_bounds_no_validate(self):
         table = self.with_columns_and_data()
         dtr = DynamicTableRegion(name='dtr', data=[0, 1, 5], description='desc', table=table, validate_data=False)

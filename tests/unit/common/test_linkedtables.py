@@ -520,7 +520,7 @@ class TestHierarchicalTable(TestCase):
         p1 = DynamicTable(name='parent_table', description='parent_table',
                           columns=[DynamicTableRegion(name='l1', description='l1', data=[], table=a1),
                                    VectorData(name='p1c', description='l0', data=[])])
-        dtr_sp = DynamicTableRegion(name='sl1', description='sl1', data=np.arange(4), table=p1)
+        dtr_sp = DynamicTableRegion(name='sl1', description='sl1', data=[], table=p1)
         vi_dtr_sp = VectorIndex(name='sl1_index', data=[], target=dtr_sp)
         spt = DynamicTable(name='super_parent_table', description='super_parent_table',
                            columns=[dtr_sp, vi_dtr_sp, VectorData(name='sptc', description='l0', data=[])])

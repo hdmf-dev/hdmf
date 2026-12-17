@@ -1578,7 +1578,7 @@ class DynamicTableRegion(VectorData):
         Returns:
             Error message string if validation fails, None if validation passes or table is None
         """
-        if not table:
+        if table is None:
             return None
 
         # Convert to numpy array for efficient checking
