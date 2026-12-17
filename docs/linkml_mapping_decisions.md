@@ -242,7 +242,7 @@ This is cheap to change now and gets more expensive with each annotation added; 
 
 ### 8. `prefixes` and `default_prefix`: keep or remove
 
-**Now:** each namespace schema and each file schema has these fields. An example from the namespace schema of the `02_inheritance` pair:
+**Now:** each namespace schema and each file schema has these fields. The namespace schema of the `02_inheritance` pair is an exception: it has only the `linkml` prefix. The full form is:
 
 ```yaml
 prefixes:
@@ -273,9 +273,26 @@ HDMFSL has no equivalent fields. HDMFSL does not give a URI to a type. A type is
 
 Results:
 
-- The `linkml` prefix is necessary in each schema that imports `linkml:types`, if users run `gen-python` or `gen-jsonld-context`. `SchemaView` knows the `linkml` prefix, but these two generators do not. Each file schema must also have it, not only the namespace schema.
+- The `linkml` prefix is necessary in each schema that imports `linkml:types`, if users run a generator that uses the older loader (refer to "Why some generators fail" below). Each file schema must also have it, not only the namespace schema.
 - The prefix of the schema and `default_prefix` are not necessary. Without them, the URIs are the same. Only the generated output changes: it has full URIs, not the short form.
 - A prefix name with a hyphen (`pair-inheritance`) passes `linkml-lint` and works with all the generators above. Thus, `docs/source/linkml-mapping.rst` does not have to change `-` to `_` in a prefix name.
+
+**Why some generators fail.** LinkML 1.12.1 has two schema loaders. Each generator uses one of them (the `uses_schemaloader` setting in the source of the generator):
+
+| Loader | Knows `linkml:` without a prefix entry? | Tools (examples) |
+|---|---|---|
+| `SchemaView` (newer) | Yes | The HDMF reader, `linkml-lint`, `gen-pydantic`, `gen-json-schema`, `gen-owl`, `gen-shacl`, `gen-doc`, `gen-sqla`, `gen-typescript`, `gen-erdiagram`, `gen-linkml` |
+| `SchemaLoader` (older) | No | `gen-python`, `gen-jsonld-context`, `gen-jsonld`, `gen-rdf`, `gen-yaml`, `gen-shex`, `gen-graphql`, `gen-proto`, `gen-csv` |
+
+With no `linkml` prefix, `gen-python`, `gen-jsonld-context`, `gen-jsonld`, `gen-rdf`, and `gen-yaml` failed with `Unknown CURIE prefix: linkml` (checked). LinkML is moving the generators to `SchemaView`, but this work is not complete.
+
+HDMF does not need these generators now. The reader and the pair tests use only `SchemaView`. Other users can need them:
+
+- `gen-python`: Python data classes. `gen-pydantic` gives a better form and uses `SchemaView`.
+- `gen-yaml`: merges a schema and its imports into one file, for example to publish one file.
+- `gen-jsonld-context`, `gen-jsonld`, `gen-rdf`: linked-data output (refer to question 1).
+
+`linkml-lint` does not find this problem. Thus, a schema without the `linkml` prefix looks valid, but it fails in approximately half of the generators.
 
 **A risk when the fields are kept.** The schema `id` and the URI of the schema prefix contain the same text. If one changes and the other does not, the URIs of the classes and slots change, and no tool gives an error.
 
@@ -291,9 +308,11 @@ An undeclared CURIE does not cause an error. We added `exact_mappings: [nwb:Thin
 |---|---|---|
 | Keep all the fields (current) | Same as the LinkML templates and most published schemas; short URIs in generated output; ready for CURIEs | More text in each file; the prefix URI and the `id` can become different |
 | Keep only `prefixes: {linkml: https://w3id.org/linkml/}` | All tested tools work; same URIs; nothing can become different from the `id` | Full URIs in generated output; a schema that later uses a CURIE must add its prefix |
-| Remove all the fields | Shortest files | `gen-python` and `gen-jsonld-context` fail |
+| Remove all the fields | Shortest files | All the generators that use the older loader fail, for example `gen-python`, `gen-yaml`, and `gen-jsonld-context` |
 
-**To decide:** keep all the fields, or keep only the `linkml` prefix? Do not remove all the fields. If the team later uses CURIEs (question 7, mappings to NWB terms, or imports by URI), each schema must declare those prefixes.
+**Recommendation:** keep at least the `linkml` prefix. It is one line in each file, and with it all LinkML tools work. Remove it only if the conventions state that only `SchemaView` tools are supported. The namespace schema of the `02_inheritance` pair uses this smallest form.
+
+**To decide:** keep all the fields, or keep only the `linkml` prefix? If the team later uses CURIEs (question 7, mappings to NWB terms, or imports by URI), each schema must declare those prefixes.
 
 ---
 
