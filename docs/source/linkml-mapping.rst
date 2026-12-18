@@ -4,63 +4,60 @@
 HDMF ↔ LinkML mapping conventions
 =================================
 
-These conventions cover the constructs used by ``base.yaml`` (``Data``, ``Container``,
-``SimpleMultiContainer``) and ``sparse.yaml`` (``CSRMatrix``), packaged as a minimal test
-namespace. This is **not** a complete mapping of HDMFSL; constructs not yet covered are
-listed at the end.
+These conventions cover the constructs in ``base.yaml`` (``Data``, ``Container``,
+``SimpleMultiContainer``) and ``sparse.yaml`` (``CSRMatrix``), in a small test namespace. This
+is **not** a complete mapping of HDMFSL. "Out of scope" at the end lists the constructs that
+are not covered.
 
-The LinkML files that apply these conventions to that test namespace live in
-``tests/unit/linkml_tests/fixtures/``. They are the reference the reader and writer are
-tested against, and ``tests/unit/linkml_tests/test_fixtures.py`` checks that they load
-under ``linkml-runtime``'s ``SchemaView`` and cover every field of the ``Spec`` objects HDMF
-loads natively from the HDMFSL sources.
+The LinkML files for the test namespace are in ``tests/unit/linkml_tests/fixtures/``. The
+reader and the writer are tested with these files. ``tests/unit/linkml_tests/test_fixtures.py``
+makes sure that they load in the ``SchemaView`` of ``linkml-runtime``, and that they cover each
+field of the ``Spec`` objects that HDMF loads from the HDMFSL files. The pairs in
+``tests/unit/linkml_tests/pairs/`` show each convention in a small HDMFSL and LinkML example.
 
-Goal and guiding principles
----------------------------
+Goal and principles
+-------------------
 
-Define how HDMF Schema Language (HDMFSL) constructs are represented in LinkML, such that
-HDMF can read LinkML into its ``Spec`` objects (``GroupSpec``, ``DatasetSpec``,
-``AttributeSpec``) and write those ``Spec`` objects back to LinkML.
+The goal is a LinkML form of the HDMF Schema Language (HDMFSL). HDMF must read the LinkML into
+its ``Spec`` objects (``GroupSpec``, ``DatasetSpec``, ``AttributeSpec``) and write these
+``Spec`` objects back to LinkML.
 
-1. **Spec round-trip is the contract.** The ``Spec`` reconstructed from the LinkML must
-   equal the ``Spec`` HDMF loads natively from the HDMFSL. Every field the ``Spec``
-   classes carry (``name``, ``doc``, ``dtype``, ``dims``, ``shape``, ``required``,
-   ``quantity``, ``data_type_def`` / ``data_type_inc``, containment) must be recoverable
-   from the LinkML.
+1. **The Spec round trip is the contract.** The ``Spec`` from the LinkML must be equal to the
+   ``Spec`` that HDMF loads from the HDMFSL. The LinkML must keep each ``Spec`` field
+   (``name``, ``doc``, ``dtype``, ``dims``, ``shape``, ``required``, ``quantity``,
+   ``data_type_def`` / ``data_type_inc``, and the children).
 
-   ``Spec`` subclasses ``dict`` and inherits ``dict`` equality, so the comparison is over
-   the keys actually present. This puts two requirements on the reader:
+   ``Spec`` is a ``dict``, so the comparison uses only the keys that are in the ``Spec``. Thus,
+   the reader must obey these rules:
 
-   - **Defaults stay absent.** HDMF omits a field left at its default: an
-     ``AttributeSpec`` with ``required`` at its default carries no ``required`` key, and a
-     dataset or subgroup at ``quantity`` ``1`` carries no ``quantity`` key. A reader that
-     writes the default value out explicitly produces a ``Spec`` that does not compare
-     equal.
-   - **Order within a construct list is preserved.** ``attributes``, ``datasets``, and
-     ``groups`` are lists, so their order is part of the comparison. LinkML holds all three
-     kinds in one ``attributes`` block on the class, so the reader partitions the slots by
-     ``spec_type`` and keeps their relative order within each partition. Declaring the
-     slots in HDMFSL order (attributes, then datasets, then groups) makes the LinkML read
-     the same way as the HDMFSL source.
-   - **Filled-in dims and shape are lists.** When a spec gives only ``dims``, ``Spec`` fills
-     in ``shape`` as ``[None, ...]``; when it gives only ``shape``, ``Spec`` fills in ``dims``
-     as ``['dim_0', ...]``. These are lists, like the values the reader passes back, so a
-     ``Spec`` rebuilt from LinkML compares equal to one loaded from HDMFSL either way.
-2. **Annotations carry HDMFSL provenance.** LinkML flattens groups, datasets, and
-   attributes into classes and slots; HDMF needs to recover which was which. We record
-   that with a small, explicit annotation vocabulary rather than inferring it.
-3. **Prefer native LinkML; preserve, don't drop.** Use native LinkML constructs
-   (``is_a``, the arrays metamodel, ``required`` / ``multivalued``) wherever they fit.
-   Anything HDMFSL needs that has no native home is preserved in an annotation. Nothing
-   the reader needs is silently dropped.
-4. **No LinkML features that Spec cannot model.** Constructs with no HDMFSL equivalent are
+   - **Do not write a default.** HDMF does not keep a field that has its default value. An
+     ``AttributeSpec`` with the default ``required`` has no ``required`` key. A dataset or a
+     subgroup with ``quantity`` ``1`` has no ``quantity`` key. If the reader writes the default,
+     the two ``Spec`` objects are not equal.
+   - **Keep the sequence of each list.** ``attributes``, ``datasets``, and ``groups`` are lists,
+     so their sequence is part of the comparison. LinkML keeps the three kinds in one
+     ``attributes`` block. Thus, the reader puts the slots into three lists by ``spec_type``, and
+     keeps the sequence in each list. Write the slots in the HDMFSL sequence (attributes, then
+     datasets, then groups).
+   - **dims and shape are lists.** If a spec gives only ``dims``, ``Spec`` adds ``shape`` as
+     ``[None, ...]``. If a spec gives only ``shape``, ``Spec`` adds ``dims`` as
+     ``['dim_0', ...]``. These are lists, as the values from the reader are. Thus, the two
+     ``Spec`` objects are equal.
+2. **Annotations keep the HDMFSL information.** LinkML changes groups, datasets, and attributes
+   into classes and slots. HDMF must know which was which. A small set of annotations gives this
+   information. The reader does not guess it.
+3. **Use LinkML features first, and do not lose data.** Use LinkML features (``is_a``, the arrays
+   metamodel, ``required`` / ``multivalued``) where they fit. If LinkML has no feature for an
+   HDMFSL field, keep the field in an annotation. The reader does not ignore a field that it
+   needs.
+4. **No LinkML features that Spec cannot show.** LinkML features with no HDMFSL equivalent are
    out of scope.
 
 Annotation vocabulary
 ---------------------
 
-All annotations are written in LinkML's compact form, e.g. ``spec_type: dataset``, which
-LinkML expands to ``{tag: spec_type, value: dataset}``.
+Annotations use the short LinkML form, for example ``spec_type: dataset``. LinkML expands it to
+``{tag: spec_type, value: dataset}``.
 
 .. list-table::
    :header-rows: 1
@@ -72,29 +69,29 @@ LinkML expands to ``{tag: spec_type, value: dataset}``.
    * - ``spec_type``
      - class
      - ``group``, ``dataset``
-     - Which ``Spec`` subclass the ``data_type_def`` builds (``GroupSpec`` vs
-       ``DatasetSpec``).
+     - The ``Spec`` class of the ``data_type_def`` (``GroupSpec`` or ``DatasetSpec``).
    * - ``spec_type``
      - slot
      - ``attribute``, ``dataset``, ``group``
-     - Which ``Spec`` construct the slot maps back to. Not used on the identifier slot,
-       which LinkML already marks with ``identifier: true`` (see Naming and identity).
+     - The ``Spec`` construct of the slot. The identifier slot does not have it, because
+       ``identifier: true`` marks that slot (refer to "Naming and identity").
 
-Namespace-level metadata annotations are described in the Namespace section.
+The "Namespace-level mapping" section gives the namespace annotations.
 
 File and schema structure
 -------------------------
 
-HDMFSL has two tiers (a ``namespace.yaml`` plus the schema files it lists). LinkML's unit
-is a ``SchemaDefinition`` per file with ``imports``. We mirror the HDMFSL file layout:
+HDMFSL has two levels: a ``namespace.yaml`` and the schema files that it lists. In LinkML, each
+file is a ``SchemaDefinition`` with ``imports``. The LinkML files have the same layout as the
+HDMFSL files:
 
-- One LinkML schema **per HDMFSL schema file**: ``base.yaml`` → a ``base`` schema,
-  ``sparse.yaml`` → a ``sparse`` schema. Each holds the classes for the ``data_type_def``\ s
-  in that file and imports whatever it references.
-- One **namespace-level** LinkML schema for the test namespace, which imports the per-file
-  schemas. This is what HDMF loads through the namespace/catalog path.
-- One **types** schema (``hdmf-linkml-types``) defining the HDMFSL dtypes as LinkML
-  ``TypeDefinition``\ s (see dtypes), imported by any schema that uses them.
+- One LinkML schema **for each HDMFSL schema file**: ``base.yaml`` → a ``base`` schema,
+  ``sparse.yaml`` → a ``sparse`` schema. Each one has the classes for the ``data_type_def``\ s
+  in that file. It imports the schemas that it uses.
+- One **namespace** LinkML schema, which imports the file schemas. HDMF loads this schema
+  through the namespace catalog.
+- One **types** schema (``hdmf-linkml-types``). It defines the HDMFSL dtypes as LinkML
+  ``TypeDefinition``\ s (refer to "dtypes"). Each schema that uses a dtype imports it.
 
 Type-level mappings
 -------------------
@@ -102,12 +99,11 @@ Type-level mappings
 data_type_def / data_type_inc
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-- Each ``data_type_def`` → a LinkML ``class`` whose name is the type name.
-- ``data_type_inc`` (when the type extends another) → ``is_a``.
-- A class-level ``spec_type`` annotation records whether the type is a group or a dataset,
-  because HDMF builds a ``GroupSpec`` for a ``data_type_def`` declared under ``groups:``
-  and a ``DatasetSpec`` for one under ``datasets:``, and that cannot be inferred from the
-  LinkML structure alone.
+- Each ``data_type_def`` → a LinkML ``class`` with the type name.
+- ``data_type_inc`` (a parent type) → ``is_a``.
+- A ``spec_type`` annotation on the class tells if the type is a group or a dataset. HDMF makes
+  a ``GroupSpec`` for a ``data_type_def`` in ``groups:``, and a ``DatasetSpec`` for one in
+  ``datasets:``. The LinkML structure does not show this.
 
 .. code-block:: yaml
 
@@ -124,42 +120,39 @@ data_type_def / data_type_inc
 Attributes, datasets, and subgroups → slots
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Each ``attributes:``, ``datasets:``, or ``groups:`` entry within a type becomes a slot on
-the class, tagged with ``spec_type`` so the reader rebuilds the right construct (the
-identifier slot, marked ``identifier: true``, is the one exception and carries no
-``spec_type``):
+Each entry in ``attributes:``, ``datasets:``, or ``groups:`` of a type becomes a slot on the
+class. The slot has a ``spec_type`` annotation, which tells the reader which construct to make.
+The identifier slot (``identifier: true``) is the only slot with no ``spec_type``.
 
 - ``spec_type: attribute`` → ``AttributeSpec``
 - ``spec_type: dataset`` → ``DatasetSpec``
 - ``spec_type: group`` → ``GroupSpec`` (subgroup)
 
-How the reader tells a **named, typed** dataset/attribute from a **typed include**
-(``data_type_inc``):
+How the reader finds the difference between a **named** dataset or attribute and an
+**include** (``data_type_inc``):
 
-- If the slot ``range`` is a **dtype**, or the ``AnyType`` class → a named
-  dataset/attribute; the slot name is the HDMFSL ``name``. ``AnyType`` is a class rather
-  than a type (see dtypes), so it is called out here as the one class range that does not
-  mean an include.
-- If the slot ``range`` is any **other defined class** → an include of that type
-  (``data_type_inc``). In scope, includes are unnamed, so the slot name is synthesized
-  from the included type (snake_case) and is informational only (the writer re-emits the
-  entry with ``data_type_inc`` and no ``name``). Named includes are deferred (see Out of
-  scope).
+- The slot ``range`` is a **dtype**, or the ``AnyType`` class → a named dataset or attribute.
+  The slot name is the HDMFSL ``name``. ``AnyType`` is a class, not a type (refer to "dtypes").
+  It is the only class range that is not an include.
+- The slot ``range`` is a **different class** → an include of that type (``data_type_inc``).
+  Includes have no name. Thus, the slot name comes from the type name (snake_case), and the
+  reader does not use it. The writer writes the entry with ``data_type_inc`` and no ``name``.
+  Named includes are out of scope.
 
-The HDMFSL ``doc`` on the entry becomes the slot ``description``, for includes as well as
-for named entries.
+The HDMFSL ``doc`` of the entry becomes the slot ``description``, for includes and for named
+entries.
 
-A multivalued class-valued slot (an include with ``quantity`` ``*`` or ``+``) uses
-``inlined_as_list: true``, so its contents serialize as a list of the included objects.
+A multivalued include (``quantity`` ``*`` or ``+``) uses ``inlined_as_list: true``. Thus, the
+LinkML data has the children in a list.
 
 Naming and identity (the name identifier slot)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-LinkML requires an identifier for objects that are inlined as dictionaries, and HDMF
-objects are keyed by name in the file hierarchy. HDMFSL leaves this implicit (objects are
-named where they are used, not via a declared attribute); LinkML makes it explicit. A class
-with no ``is_a`` declares a ``name`` slot (``identifier: true``, ``range: string``,
-``required: true``); classes with an ``is_a`` inherit it.
+Each HDMF object has a name in the file. HDMFSL does not declare the name: an object gets its
+name where it is used. LinkML must have a slot for the name. LinkML also needs a key or an
+identifier to keep children in a dictionary. A class with no ``is_a`` declares a ``name`` slot
+(``identifier: true``, ``range: string``, ``required: true``). A class with an ``is_a`` gets
+the slot from its parent.
 
 .. code-block:: yaml
 
@@ -169,54 +162,48 @@ with no ``is_a`` declares a ``name`` slot (``identifier: true``, ``range: string
          range: string
          required: true
 
-It is declared once at the root of each hierarchy (``Data`` and ``Container`` in the test
-namespace) because LinkML permits at most one identifier per class and inheritance already
-supplies it to every subclass. Every HDMF object therefore has an identifier, and the
-reader only ever sees the slot on the class that declares it.
+The slot is on the root of each hierarchy (``Data`` and ``Container`` in the test namespace).
+LinkML permits only one identifier for each class, and each child class gets the slot from
+``is_a``. Thus, each HDMF object has an identifier, and the reader sees the slot only on the
+class that declares it.
 
-The reader handles the ``identifier`` slot specially: it represents the object's hierarchy
-name, not a declared attribute, so the reader never builds an ``AttributeSpec`` from it. No
-``spec_type`` annotation is needed, because ``identifier: true`` already identifies this
-slot. The slot is required for LinkML inlining of data instances and for
-forward-compatibility with the Pydantic work.
+The reader does not make an ``AttributeSpec`` from the identifier slot, because the slot is the
+name of the object, not an attribute. ``identifier: true`` marks the slot, so it needs no
+``spec_type``. LinkML data needs the slot for inlining, and the Pydantic work will use it.
 
 Fixed names and default names on a type
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The ``name`` identifier slot above is the name an *instance* is keyed by. HDMFSL also lets
-a type constrain that name at the schema level, and those constraints map to the identifier
-slot rather than to a separate construct:
+HDMFSL can also give a type a fixed name or a default name. These map to the identifier slot:
 
-- A ``data_type_def`` that also fixes a ``name`` (the name is not free) →
-  ``equals_string: <name>`` on the identifier slot.
-- ``default_name`` (a name used when the caller supplies none) →
+- A ``data_type_def`` with a fixed ``name`` → ``equals_string: <name>`` on the identifier
+  slot.
+- ``default_name`` (the name if the user does not give one) →
   ``ifabsent: string(<default_name>)`` on the identifier slot.
 
-Neither is used by the types in scope, so both are stated here as the convention and are
-not exercised by the fixtures. A type with neither is unnamed: its instances are named
-where they are used.
+The fixtures do not use them. ``pairs/06_names/`` shows the two. A type with neither has no
+name in the schema: each object gets its name where it is used.
 
 dtypes
 ~~~~~~
 
-HDMFSL dtypes map to LinkML ranges via a companion ``hdmf-linkml-types`` schema. A slot's
-``range`` is the HDMFSL dtype string verbatim (``range: uint``), and the reader recovers the
-dtype from the range name.
+The companion schema ``hdmf-linkml-types`` changes HDMFSL dtypes into LinkML ranges. A slot
+``range`` is the HDMFSL dtype as written (``range: uint``). The reader gets the dtype from the
+range name.
 
-**Every HDMFSL dtype string is its own named type, synonyms included.** HDMFSL treats
-``uint`` and ``uint32``, or ``text`` / ``utf`` / ``utf8`` / ``utf-8``, as synonyms, and a
-``Spec`` stores whichever spelling the schema used. Collapsing synonyms onto a single type
-would rewrite ``dtype: uint`` as ``dtype: uint32`` on the way back and break the ``Spec``
-comparison, so each spelling is a separate ``TypeDefinition``. A synonym's ``typeof`` points
-at the primary dtype, which records the synonym relationship in LinkML itself; a primary
-dtype's ``typeof`` points at a LinkML base type and carries the width and sign constraints.
-Identity for the round trip is always the name, never ``typeof``.
+**Each HDMFSL dtype spelling is a separate type.** HDMFSL uses ``uint`` and ``uint32``, or
+``text`` / ``utf`` / ``utf8`` / ``utf-8``, as synonyms. A ``Spec`` keeps the spelling that the
+schema used. If the synonyms were one type, ``dtype: uint`` would come back as
+``dtype: uint32``, and the ``Spec`` comparison would fail. Thus, each spelling is a separate
+``TypeDefinition``. The ``typeof`` of a synonym is the primary dtype. The ``typeof`` of a
+primary dtype is a LinkML base type, with the size and sign limits. The round trip uses the
+name, never ``typeof``.
 
-**The dtypes LinkML already provides are reused rather than redefined.** HDMFSL's ``float``,
-``double``, ``date``, and ``datetime`` collide by name with LinkML built-in types whose
-semantics agree (``xsd:float`` is 32 bit, ``xsd:double`` is 64 bit), so ``hdmf-linkml-types``
-imports ``linkml:types`` and leaves those four to it. Redefining them would shadow the
-built-ins for every schema in the import closure.
+**hdmf-linkml-types uses the LinkML built-in types when they agree.** HDMFSL ``float``,
+``double``, ``date``, and ``datetime`` have the same names as LinkML built-in types
+(``xsd:float`` is 32 bit, ``xsd:double`` is 64 bit). Thus, ``hdmf-linkml-types`` imports
+``linkml:types`` and does not define these four. A second definition would hide the built-in
+types for each schema that imports it.
 
 .. code-block:: yaml
 
@@ -236,30 +223,28 @@ built-ins for every schema in the import closure.
        typeof: string
      # ... one per HDMFSL dtype string
 
-A dataset or attribute with **no dtype** (the ``CSRMatrix`` ``data`` dataset) →
-``range: AnyType``, where ``AnyType`` is a class with ``class_uri: linkml:Any`` defined
-alongside the types. The reader maps ``range: AnyType`` back to ``dtype = None``. It is a
-class because LinkML expresses an unconstrained range that way, which is why the slot rules
-above name it as the one class range that is not an include.
+A dataset or an attribute with **no dtype** (the ``data`` dataset of ``CSRMatrix``) →
+``range: AnyType``. ``AnyType`` is a class with ``class_uri: linkml:Any``, in
+``hdmf-linkml-types``. The reader changes ``range: AnyType`` to ``dtype = None``. It is a class
+because LinkML uses a class for a range with no limits.
 
-The reference dtype ``object`` is deferred along with reference and compound dtypes, so
-``hdmf-linkml-types`` does not define it (see Out of scope).
+The reference dtype ``object`` is out of scope, with the other reference dtypes and the compound
+dtypes. Thus, ``hdmf-linkml-types`` does not define it.
 
 Arrays (dims / shape)
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-A construct's ``dims`` / ``shape`` map to the LinkML arrays metamodel: an ``array`` with
-one ``dimensions`` entry per axis. This applies uniformly to attributes and datasets.
+``dims`` and ``shape`` map to the LinkML arrays metamodel: an ``array`` with one ``dimensions``
+entry for each axis. This is the same for attributes and datasets.
 
 - A ``null`` shape entry → a dimension with an ``alias`` and no cardinality.
 - A fixed integer shape entry → ``exact_cardinality: N``.
-- Multiple allowed shapes → ``any_of`` of ``array`` expressions. (Not exercised by the
-  in-scope types; documented as the convention.)
-- The dimension ``alias`` is the HDMFSL dimension label, used verbatim. LinkML's ``alias``
-  is a free-form optional string (no pattern, identifier, or uniqueness constraint), so
-  labels like ``number of rows, number of columns`` round-trip exactly. The reader
-  reconstructs ``dims`` from the dimensions' aliases in order, and ``shape`` from
-  ``exact_cardinality`` (or ``None`` when absent).
+- More than one shape → ``any_of`` with one ``array`` for each shape. The fixtures do not use
+  this. ``pairs/04_datasets/`` shows it.
+- The dimension ``alias`` is the HDMFSL dimension label, as written. A LinkML ``alias`` is a
+  free string, so a label such as ``number of rows, number of columns`` does not change. The
+  reader makes ``dims`` from the aliases, in sequence, and ``shape`` from
+  ``exact_cardinality`` (``None`` if there is no cardinality).
 
 .. code-block:: yaml
 
@@ -276,10 +261,9 @@ one ``dimensions`` entry per axis. This applies uniformly to attributes and data
 quantity and required
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-- Attribute ``required`` (a boolean in HDMFSL) → slot ``required``, always written out
-  explicitly. HDMFSL defaults an attribute to required while LinkML defaults a slot to
-  optional, so an omitted ``required`` on an attribute slot would flip the meaning.
-- Dataset/subgroup ``quantity`` → slot ``required`` + ``multivalued``:
+- Attribute ``required`` → slot ``required``. Always write it. An HDMFSL attribute is required
+  by default, but a LinkML slot is optional by default.
+- Dataset or subgroup ``quantity`` → slot ``required`` and ``multivalued``:
 
 .. list-table::
    :header-rows: 1
@@ -300,58 +284,50 @@ quantity and required
      - true
      - true
 
-A dash means the key is omitted. The four combinations are distinct, so a dataset or
-subgroup slot recovers its ``quantity`` unambiguously.
+A dash means that the key is not there. Each ``quantity`` has a different combination, so the
+reader always finds the correct ``quantity``.
 
-``quantity`` (how many of the object) is independent of the array shape (the object's
-dimensions): a single required array dataset is ``required: true`` with no ``multivalued``,
-plus an ``array`` expression.
+``quantity`` (the number of objects) is not related to the array shape (the dimensions of one
+object). One required array dataset is ``required: true``, with no ``multivalued``, and an
+``array``.
 
 Namespace-level mapping
 -----------------------
 
-An HDMFSL ``namespace.yaml`` declares a namespace (name, version, metadata) and lists its
-schema files. It maps to the namespace-level LinkML schema:
+An HDMFSL ``namespace.yaml`` declares a namespace (name, version, and metadata) and lists its
+schema files. It maps to the namespace LinkML schema:
 
-- ``name`` → schema ``name`` and ``id`` (a URI; a placeholder base URI is used for now, to
-  be finalized with the LinkML team).
+- ``name`` → schema ``name``, and ``id`` (a URI; temporary for now).
 - ``version`` → schema ``version``.
 - ``doc`` → schema ``description``.
 - ``full_name`` → schema ``title``.
-- The ``schema:`` list (the ``source:`` files) → ``imports`` of the corresponding
-  per-file LinkML schemas, in the same order. The namespace schema also imports
-  ``linkml:types`` and ``hdmf-linkml-types``. These two schemas define the types that the
-  ranges use, so they are necessary. But HDMFSL has its dtypes in the language, not in a
-  schema file. Thus, the reader uses these types to read each range, but it does not add
-  these two imports to the ``schema:`` list. Each other import is a per-file schema. The
-  reader makes the ``schema:`` list from these imports, in the same sequence. It adds
-  ``.yaml`` to each per-file schema name to make the ``source`` (``base`` → ``base.yaml``).
-  The reader finds ``hdmf-linkml-types`` by its schema name, not by the import text. Thus,
-  the import can be a name, a relative path, or a URI.
-- ``author`` and ``contact`` (positionally one-to-one in HDMFSL) have no native LinkML
-  schema field. LinkML annotation values accept structured data, not just scalars, so the
-  two lists are merged and preserved in a single ``authors`` annotation whose value is a
-  list of ``{name, email}`` objects; this keeps each name bound to its email. The
-  per-entry ``title`` / ``doc`` on each schema source are carried on the imported per-file
-  schema (its ``title`` / ``description``).
+- The ``schema:`` list (the ``source:`` files) → the ``imports`` of the file schemas, in the
+  same sequence. The reader adds ``.yaml`` to each file schema name to make the ``source``
+  (``base`` → ``base.yaml``). The ``title`` and ``doc`` of each entry are the ``title`` and
+  ``description`` of the file schema.
+- The namespace schema also imports ``linkml:types`` and ``hdmf-linkml-types``. They define the
+  types of the ranges, so they are necessary. But HDMFSL has its dtypes in the language, not in a
+  schema file. Thus, the reader uses these types, but it does not add these two imports to the
+  ``schema:`` list. The reader finds ``hdmf-linkml-types`` by its schema name, not by the import
+  text. Thus, the import can be a name, a relative path, or a URI.
+- ``author`` and ``contact`` (one-to-one lists in HDMFSL) have no LinkML schema field. A LinkML
+  annotation can hold structured data. Thus, one ``authors`` annotation holds a list of
+  ``{name, email}`` objects, and each name stays with its email.
 
-Cross-namespace imports (an HDMFSL namespace importing another, e.g. ``hdmf-experimental``
-importing ``hdmf-common``) are out of scope; the test namespace is self-contained.
+Imports between namespaces (for example, ``hdmf-experimental`` imports ``hdmf-common``) are out
+of scope. The test namespace has no other namespaces.
 
-LinkML schemas require an ``id`` URI and use ``prefixes`` / ``default_prefix``. A
-placeholder base URI (e.g. ``https://w3id.org/hdmf/...``) is used for now; the final base
-URI convention for HDMF/NWB LinkML schemas will be settled with the LinkML team. A prefix
-is a CURIE prefix, so a namespace name containing a hyphen is spelled with underscores
-there (``hdmf-common-test`` → ``hdmf_common_test``); the schema ``name`` keeps the HDMFSL
-spelling, and that is what the reader reads the namespace name from.
+A LinkML schema must have an ``id`` URI, and it uses ``prefixes`` / ``default_prefix``. The
+base URI (``https://w3id.org/hdmf/...``) is temporary. We will decide the final base URI with
+the LinkML team. The fixtures write a hyphen in a namespace name as ``_`` in the prefix
+(``hdmf-common-test`` → ``hdmf_common_test``), but a hyphen also works. The reader gets the
+namespace name from the schema ``name``, which keeps the HDMFSL spelling.
 
 Worked example
 --------------
 
-These are the LinkML files for the test namespace, as committed under
-``tests/unit/linkml_tests/fixtures/``. They are shown here in full so the conventions above
-can be read against a complete example, and they are the same files the tests load, so the
-example cannot drift from what is validated.
+These are the LinkML files of the test namespace, from ``tests/unit/linkml_tests/fixtures/``.
+The tests load the same files, so this example always agrees with the tests.
 
 HDMFSL dtypes → hdmf-linkml-types
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -380,70 +356,49 @@ Test namespace.yaml → namespace LinkML schema
 Out of scope
 ------------
 
-- Dataset special cases: scalar-with-attributes, list-like datasets, class-range
+- Datasets with special forms: a scalar with attributes, list-like datasets, and class-range
   references.
-- Compound dtypes; reference dtypes, including the ``object`` dtype; links.
-- The ``DynamicTable`` family (``VectorData``, ``VectorIndex``, ``DynamicTableRegion``,
-  ragged arrays, inter-table references).
-- Named includes (a ``data_type_inc`` entry that also fixes a ``name``).
-- Inheritance roll-down (HDMFSL's recursive merging of parent fields into children).
-- Cross-namespace imports.
-- All LinkML features with no HDMFSL equivalent (enums, ontology URIs, rules,
-  conditional/cross-field validation, mixins, abstract classes).
+- Compound dtypes; reference dtypes, with the ``object`` dtype; links.
+- The ``DynamicTable`` family (``VectorData``, ``VectorIndex``, ``DynamicTableRegion``, ragged
+  arrays, and references between tables).
+- Named includes (a ``data_type_inc`` entry with a fixed ``name``).
+- Inheritance roll-down (HDMFSL merges the fields of a parent into its children).
+- Imports between namespaces.
+- LinkML features with no HDMFSL equivalent (enums, ontology URIs, rules, validation between
+  fields, mixins, and abstract classes).
 
-Decisions for the team
-----------------------
+Decisions and open questions
+----------------------------
 
-These are choices between conventions that both work. The current fixtures use the first
-option in each case; the alternative is listed so the team can confirm or change it before
-the reader and writer depend on it.
+``docs/linkml_mapping_decisions.md`` gives each item below, with examples and options. The
+fixtures use the current option.
 
-- **Identifier or key for the name slot.** The ``name`` slot is ``identifier: true``, which
-  in LinkML means the value is unique across all data. HDMF names are only unique among the
-  children of one parent: two ``CSRMatrix`` groups can each contain a dataset named
-  ``data``. LinkML's ``key: true`` means "unique within its container", which matches HDMF.
-  ``nwb-linkml`` uses ``identifier: true``.
-- **Typed children as a list or a dictionary.** Multivalued includes use
-  ``inlined_as_list: true``, so instance data holds the children as a list of objects, each
-  carrying its ``name``. With ``inlined: true`` instead, the children are a dictionary keyed
-  by ``name``, which mirrors how HDMF stores children in a group. The schema the reader sees
-  is the same either way; the choice affects how LinkML instance data looks.
+Decisions for the team (the two options give the same ``Spec``):
 
-Open questions
---------------
+- **Identifier or key for the name slot.** ``identifier: true`` (current) means that a name is
+  unique in all the data. HDMF names are unique only in one parent. ``key: true`` has the HDMF
+  meaning.
+- **Typed children as a list or a dictionary.** ``inlined_as_list: true`` (current) or
+  ``inlined: true``. Only the LinkML data changes.
 
-These are not yet decided. None of them changes the ``Spec`` round trip for the test
-namespace.
+Open questions (these do not change the ``Spec`` of the test namespace):
 
-- **Schema URIs.** The ``https://w3id.org/hdmf/test/...`` ids are placeholders. LinkML
-  derives a URI for every class and slot from the default prefix, so these URIs appear in
-  RDF, JSON-LD, and OWL output. A ``w3id.org`` redirect needs a one-time registration and an
-  owner. Whether the version belongs in the URI is also open.
-- **Location of** ``hdmf-linkml-types``. Each namespace currently imports it as a file next
-  to its own schemas. Once several namespaces are loaded together, separate copies of a
-  schema with the same name can differ silently. Options: one copy shipped inside the HDMF
-  package and mapped with ``SchemaView``'s ``importmap``, or one copy published at its URI.
-  The test pairs in ``tests/unit/linkml_tests/pairs/`` use a third option: a relative path
-  to one copy (``../../../fixtures/hdmf-linkml-types``). This option is correct only in one
-  repository, because the path is different from each folder.
-- **"No shape" semantics.** A slot without ``array`` holds a scalar in LinkML. HDMF's
-  validator accepts any shape when a spec has no ``shape``: ``check_shape(None, ...)``
-  returns ``True`` for a scalar and for an array. The mapping is lossless for ``Spec``, but
-  LinkML validation would reject arrays HDMF accepts. Alternatives are ``array: {}`` (any
-  array, but no scalars) or ``any_of`` a scalar and an array (see the next item).
-- **Generators ignore arrays inside** ``any_of``. ``linkml-lint`` accepts multiple allowed
-  shapes written as ``any_of`` of ``array`` expressions, but ``gen-pydantic`` and
-  ``gen-json-schema`` generate a plain scalar field for such a slot. This does not affect the
-  reader or writer, which read the schema directly, but generated code would reject valid
-  data. No type in scope uses multiple shapes; the gap should be reported to LinkML.
-- **Dimension aliases.** Aliases hold the HDMFSL dimension label verbatim, such as
-  ``number of rows in the matrix + 1``. Current tools accept this, but every example in the
-  LinkML arrays documentation uses identifier-like names, and a future generator that turns
-  dimensions into variable or argument names may require them. The alternative is an
-  identifier-safe ``alias`` with the original label in the dimension's ``description``.
-- **The reserved** ``name`` **slot.** The identifier slot is called ``name``, so a type that
-  declares an HDMF attribute called ``name`` cannot be represented. No type in HDMF Common
-  does; the NWB core schema and published extensions have not been checked yet.
-- **Annotation tag names.** ``spec_type`` is a plain tag. A prefixed tag (``hdmf_spec_type``)
-  or a CURIE tag (``hdmf:spec_type``, which needs the ``hdmf`` prefix declared) would keep
-  HDMF's tags apart from other tools' annotations.
+- **Schema URIs.** The ``https://w3id.org/hdmf/test/...`` ids are temporary. They go into RDF,
+  JSON-LD, and OWL output.
+- **Location of** ``hdmf-linkml-types``. A copy in each namespace folder, one copy in the HDMF
+  package (with the ``importmap`` of ``SchemaView``), one copy at a URI, or a relative path to
+  one copy (the pairs).
+- **"No shape".** A slot with no ``array`` holds a scalar. HDMF accepts all shapes when a spec
+  has no ``shape``. LinkML validation then rejects arrays that HDMF accepts.
+- **Generators ignore arrays in** ``any_of``. ``gen-pydantic`` and ``gen-json-schema`` make a
+  scalar field for such a slot. The reader and the writer are not changed.
+- **Dimension aliases.** An alias is the HDMFSL label as written. A future generator can need
+  an identifier.
+- **The reserved** ``name`` **slot.** A type cannot have an HDMF attribute named ``name``. No
+  type in HDMF Common or NWB core has one. The published extensions are not examined.
+- **Annotation tag names.** ``spec_type`` is a plain tag. A different tool can use the same tag.
+- **prefixes and default_prefix.** Only the ``linkml`` prefix is necessary.
+
+HDMFSL features with no mapping yet (proposals are in ``pairs/10_*`` to ``pairs/13_*``): a named
+dataset with attributes, a named group with no type, ``value`` and ``default_value``, and the
+``dtype`` and ``shape`` of a dataset type.

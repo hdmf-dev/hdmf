@@ -1,16 +1,19 @@
-# 11_untyped_group: A named group with no type
+# 11_untyped_group: a named group with no type
 
-**PROPOSED.** The reader does not read `linkml/` yet. `linkml/PROPOSED` gives the reason. The
-test expects the reader to fail with `UnsupportedLinkMLError`. When the reader supports this form,
-the test fails until you remove `linkml/PROPOSED`.
-
-The conventions have no mapping for this HDMFSL feature yet. Frequent use in NWB or HDMF:
+**PROPOSED.** The conventions have no mapping for this feature yet, and the reader does not read
+`linkml/`. When the reader supports it, remove `linkml/PROPOSED`. Used in NWB or HDMF:
 the groups `general`, `stimulus`, and `processing` of `NWBFile`.
 
 ## The proposed LinkML form
 
-The group `settings` of `Session` has no type, and it has an attribute and a dataset. The slot `settings` has the nested class `Session__settings` as its range. This is the same convention as in `10_dataset_attributes`, with `spec_type: group`. The slot has no `required: true`, because the HDMFSL quantity is `?`.
+The group `settings` of `Session` has no type, and it has an attribute and a dataset. The slot
+`settings` has the nested class `Session__settings` as its range. This is the same convention as in
+`10_dataset_attributes`, with `spec_type: group`. The slot has no `required: true`, because the
+HDMFSL quantity is `?`.
 
-## Questions for the team
+## Related decisions and questions
 
-Refer to question 10 in `docs/linkml_mapping_decisions.md`.
+In `docs/linkml_mapping_decisions.md`:
+
+- [Question 10](../../../../../docs/linkml_mapping_decisions.md#10-a-named-group-with-no-type): the nested class for a group with no type.
+- [Question 9](../../../../../docs/linkml_mapping_decisions.md#9-a-named-dataset-with-attributes): the same nested-class convention.

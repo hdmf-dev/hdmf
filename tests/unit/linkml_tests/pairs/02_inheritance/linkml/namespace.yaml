@@ -3,9 +3,9 @@ name: pair-inheritance
 description: Group types and dataset types that have parent types.
 version: 0.1.0
 
-# Necessary for the import linkml:types. The prefix linkml: tells LinkML where this import is.
-# Some LinkML tools (gen-python, gen-jsonld-context) fail without it.
-# The schema prefix and default_prefix are not necessary: LinkML makes the same URIs from id.
+# Necessary for the import linkml:types. Without it, the generators that use the older LinkML
+# loader fail, for example gen-python (question 8).
+# The schema prefix and default_prefix are not necessary. LinkML makes the same URIs from id.
 prefixes:
   linkml: https://w3id.org/linkml/
 

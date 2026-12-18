@@ -1,14 +1,15 @@
 """Read LinkML schemas into HDMF specifications.
 
-:py:class:`LinkMLSpecReader` is a :py:class:`~hdmf.spec.namespace.SpecReader`, so a LinkML namespace
+:py:class:`LinkMLSpecReader` is a :py:class:`~hdmf.spec.namespace.SpecReader`. Thus, a LinkML namespace
 loads through :py:meth:`NamespaceCatalog.load_namespaces <hdmf.spec.namespace.NamespaceCatalog.load_namespaces>`
-(or :py:meth:`TypeMap.load_namespaces <hdmf.build.manager.TypeMap.load_namespaces>`) like an HDMFSL
-namespace does. The reader turns the LinkML into the same namespace and spec dictionaries that
-:py:class:`~hdmf.spec.namespace.YAMLSpecReader` reads from HDMFSL files, and the catalog builds the
-``Spec`` objects from those as usual. The reader therefore adds nothing to ``Spec``.
+(or :py:meth:`TypeMap.load_namespaces <hdmf.build.manager.TypeMap.load_namespaces>`), as an HDMFSL
+namespace does. The reader changes the LinkML into the same namespace and spec dictionaries that
+:py:class:`~hdmf.spec.namespace.YAMLSpecReader` reads from HDMFSL files. The catalog then makes the
+``Spec`` objects as usual. Thus, the reader adds nothing to ``Spec``.
 
-The reader follows the conventions in ``docs/source/linkml-mapping.rst``. Anything it cannot map
-to a ``Spec`` field raises :py:class:`UnsupportedLinkMLError` instead of being dropped.
+The reader follows the conventions in ``docs/source/linkml-mapping.rst``. If the reader cannot map
+a LinkML field to a ``Spec`` field, it raises :py:class:`UnsupportedLinkMLError`. It does not ignore
+the field.
 """
 
 import dataclasses
@@ -29,40 +30,37 @@ except ImportError as e:  # pragma: no cover
 
 __all__ = ["LinkMLSpecReader", "UnsupportedLinkMLError"]
 
-# The annotation tag that records which HDMFSL construct a class or slot maps to. The tag name is
-# an open question in the mapping conventions (a plain, prefixed, or CURIE tag), so it is kept in
-# one place.
+# The annotation tag that gives the HDMFSL construct of a class or slot. The tag name is an open
+# question (question 7 in docs/linkml_mapping_decisions.md). Thus, it is in one place.
 SPEC_TYPE_TAG = "spec_type"
 
-# The namespace-level annotation holding the merged HDMFSL author and contact lists.
+# The namespace annotation that holds the HDMFSL author list and contact list together.
 AUTHORS_TAG = "authors"
 
-# The slot annotation that records which HDMFSL spelling of a date dtype a slot with range
-# isodatetime was written with. HDMF treats isodatetime, datetime, and date as one dtype that
-# accepts a date or a date-time, but LinkML's built-in datetime and date accept only one of the
-# two. Writing them as range isodatetime (a date_or_datetime) keeps HDMF's validation, and this
-# annotation keeps the spelling. Whether to adopt this is an open question in the mapping
-# conventions, so the reader accepts both forms.
+# The slot annotation that keeps the HDMFSL spelling of a date dtype on a slot with range
+# isodatetime. In HDMF, isodatetime, datetime, and date are one dtype that accepts a date or a
+# date-time. The built-in LinkML datetime and date accept only one of the two. Range isodatetime
+# (a date_or_datetime) keeps the HDMF validation, and this annotation keeps the spelling. The team
+# has not decided on this form. Thus, the reader accepts the two forms.
 DTYPE_TAG = "dtype"
 ISODATETIME = "isodatetime"
 DATE_SPELLINGS = ("datetime", "date")
 
-# The schema that defines the HDMFSL dtypes as LinkML types. It is recognized by its schema name,
-# not by how it is imported, so it can be imported by a local name, a path, or a URI.
+# The schema that defines the HDMFSL dtypes as LinkML types. The reader finds it by its schema
+# name, not by the import text. Thus, the import can be a name, a path, or a URI.
 TYPES_SCHEMA_NAME = "hdmf-linkml-types"
 
 # The class used as the range of a dataset or attribute with no dtype.
 ANY_TYPE = "AnyType"
 
-# The slot that holds an object's name in the HDMF hierarchy.
+# The slot that holds the name of an object in the HDMF hierarchy.
 NAME_SLOT = "name"
 
 CLASS_SPEC_TYPES = ("group", "dataset")
 SLOT_SPEC_TYPES = ("attribute", "dataset", "group")
 
-# The metaslots the reader maps (or that SchemaView fills in itself) on each kind of LinkML
-# element. Any other metaslot that has a value is something the reader would drop, so it raises an
-# error instead.
+# The metaslots that the reader maps (or that SchemaView adds) on each kind of LinkML element.
+# The reader cannot keep a different metaslot that has a value. Thus, it raises an error.
 _LOADER_FIELDS = {"from_schema", "source_file", "source_file_date", "source_file_size",
                   "generation_date", "metamodel_version", "owner", "domain_of", "imported_from"}
 _NAMESPACE_SCHEMA_FIELDS = {"id", "name", "version", "title", "description", "imports", "prefixes",
@@ -83,12 +81,12 @@ _IFABSENT_STRING = re.compile(r"^string\((.*)\)$")
 
 
 class UnsupportedLinkMLError(ValueError):
-    """Raised when a LinkML schema uses a construct that HDMF ``Spec`` objects cannot represent."""
+    """Raised when a LinkML schema uses a construct that HDMF ``Spec`` objects cannot show."""
     pass
 
 
 def snake_case(name):
-    """Convert a type name to the snake_case slot name used for an unnamed include.
+    """Change a type name into the snake_case slot name of an include with no name.
 
     For example, ``Data`` becomes ``data`` and ``CSRMatrix`` becomes ``csr_matrix``.
     """
@@ -105,7 +103,7 @@ def _set_fields(element):
 
 
 def _check_fields(element, allowed, what):
-    """Raise an error if a LinkML element has a value in a metaslot the reader does not map."""
+    """Raise an error if a LinkML element has a value in a metaslot that the reader does not map."""
     extra = _set_fields(element) - allowed
     if extra:
         raise UnsupportedLinkMLError(
@@ -115,10 +113,10 @@ def _check_fields(element, allowed, what):
 
 
 def _plain(value):
-    """Convert a value read by linkml-runtime to built-in Python types.
+    """Change a value from linkml-runtime into built-in Python types.
 
-    linkml-runtime returns its own subclasses of str and int (such as ``extended_str``) and
-    ``JsonObj`` for structured annotation values. Spec objects hold built-in types only.
+    linkml-runtime gives its own subclasses of str and int (such as ``extended_str``), and
+    ``JsonObj`` for structured annotation values. Spec objects hold only built-in types.
     """
     if hasattr(value, "_as_dict"):
         value = value._as_dict
@@ -138,7 +136,7 @@ def _plain(value):
 def _annotations(element, allowed, what):
     """Return the annotations of a LinkML element as a dict of tag to value.
 
-    Raise an error for a tag the reader does not map.
+    Raise an error for a tag that the reader does not map.
     """
     ret = {}
     for tag, ann in (element.annotations or {}).items():
@@ -154,32 +152,32 @@ def _annotations(element, allowed, what):
 class LinkMLSpecReader(SpecReader):
     """Read a LinkML namespace into HDMF specifications.
 
-    Pass an instance as the ``reader`` argument of ``load_namespaces``. ``read_namespace`` loads the
-    namespace-level LinkML schema with ``SchemaView`` and returns the HDMFSL namespace dictionary
-    for it. ``read_spec`` then returns the HDMFSL ``groups`` and ``datasets`` for each per-file
-    schema the namespace imports.
+    Give an instance as the ``reader`` argument of ``load_namespaces``. ``read_namespace`` loads the
+    namespace LinkML schema with ``SchemaView`` and returns its HDMFSL namespace dictionary. Then
+    ``read_spec`` returns the HDMFSL ``groups`` and ``datasets`` of each file schema that the
+    namespace imports.
     """
 
-    @docval({'name': 'indir', 'type': str, 'doc': 'the path spec files are relative to', 'default': '.'},
+    @docval({'name': 'indir', 'type': str, 'doc': 'the folder of the spec files', 'default': '.'},
             {'name': 'importmap', 'type': dict, 'default': None,
-             'doc': ("a map from LinkML import names to file paths, passed to SchemaView. Use it to point an "
-                     "import, such as hdmf-linkml-types, at a file that is not next to the importing schema.")})
+             'doc': ("a map from LinkML import names to file paths, for SchemaView. Use it for an import, such "
+                     "as hdmf-linkml-types, whose file is not in the folder of the schema that imports it.")})
     def __init__(self, **kwargs):
         indir, importmap = getargs('indir', 'importmap', kwargs)
         super().__init__(source=indir)
         self.__importmap = importmap
-        self.__views = dict()  # schema source file name -> (SchemaView, per-file SchemaDefinition)
+        self.__views = dict()  # source file name -> (SchemaView, file SchemaDefinition)
 
     def __load_view(self, path):
         if self.__importmap is not None:
             view = SchemaView(path, importmap=self.__importmap)
         else:
             view = SchemaView(path)
-        view.imports_closure()  # loads every imported schema into view.schema_map
+        view.imports_closure()  # loads each imported schema into view.schema_map
         return view
 
     def read_namespace(self, namespace_path):
-        """Read the namespace-level LinkML schema at ``namespace_path``.
+        """Read the namespace LinkML schema at ``namespace_path``.
 
         :return: a list holding one HDMFSL namespace dictionary
         """
@@ -205,9 +203,9 @@ class LinkMLSpecReader(SpecReader):
         namespace['schema'] = []
         for import_name in schema.imports:
             imported = view.schema_map[import_name]
-            # linkml:types and hdmf-linkml-types define the types that the ranges use. The reader
-            # uses these types (refer to _SchemaConverter). But HDMFSL has its dtypes in the language,
-            # not in a schema file. Thus, these imports do not get an entry in the HDMFSL schema list.
+            # linkml:types and hdmf-linkml-types define the types of the ranges. The reader uses
+            # these types (refer to _SchemaConverter). But HDMFSL has its dtypes in the language, not
+            # in a schema file. Thus, these imports do not get an entry in the HDMFSL schema list.
             if import_name.startswith("linkml:") or imported.name == TYPES_SCHEMA_NAME:
                 continue
             source = imported.name + ".yaml"
@@ -222,7 +220,7 @@ class LinkMLSpecReader(SpecReader):
 
     @staticmethod
     def __read_authors(authors, what):
-        """Split the merged ``authors`` annotation back into the HDMFSL author and contact lists."""
+        """Split the ``authors`` annotation into the HDMFSL author list and contact list."""
         if not isinstance(authors, list) or not all(isinstance(a, dict) and 'name' in a for a in authors):
             raise UnsupportedLinkMLError(
                 "%s: the '%s' annotation must be a list of {name, email} objects." % (what, AUTHORS_TAG)
@@ -238,16 +236,16 @@ class LinkMLSpecReader(SpecReader):
         if all(e is not None for e in emails):
             ret['contact'] = emails
         elif any(e is not None for e in emails):
-            # HDMFSL pairs authors and contacts by position, so a partial list cannot be represented
+            # HDMFSL pairs authors and contacts by position. Thus, a list with some emails is not possible.
             raise UnsupportedLinkMLError(
                 "%s: either every '%s' entry has an email or none does." % (what, AUTHORS_TAG)
             )
         return ret
 
     def read_spec(self, spec_path):
-        """Read the per-file LinkML schema for the HDMFSL source ``spec_path`` (e.g. ``base.yaml``).
+        """Read the file LinkML schema of the HDMFSL source ``spec_path`` (for example ``base.yaml``).
 
-        The schema must be one that the namespace read by :py:meth:`read_namespace` imports.
+        The namespace that :py:meth:`read_namespace` read must import the schema.
 
         :return: a dictionary with the HDMFSL ``datasets`` and ``groups`` of the schema
         """
@@ -261,7 +259,7 @@ class LinkMLSpecReader(SpecReader):
 
 
 class _SchemaConverter:
-    """Convert the classes of one LinkML schema to HDMFSL spec dictionaries."""
+    """Change the classes of one LinkML schema into HDMFSL spec dictionaries."""
 
     def __init__(self, view):
         self.view = view
@@ -289,7 +287,7 @@ class _SchemaConverter:
         return spec_type
 
     def convert_class(self, class_def, spec_type):
-        """Convert a class to the HDMFSL dictionary of the data_type_def it defines."""
+        """Change a class into the HDMFSL dictionary of its data_type_def."""
         what = "Class '%s'" % class_def.name
         _check_fields(class_def, _CLASS_FIELDS, what)
         if class_def.description is None:
@@ -342,10 +340,10 @@ class _SchemaConverter:
         return spec
 
     def convert_name_slot(self, slot, what):
-        """Read the slot holding an object's name in the HDMF hierarchy.
+        """Read the slot that holds the name of an object in the HDMF hierarchy.
 
-        It is not an HDMF attribute, so it adds no AttributeSpec. A fixed name or default name on the
-        slot becomes the ``name`` or ``default_name`` of the type.
+        It is not an HDMF attribute. Thus, it adds no AttributeSpec. A fixed name or a default name on
+        the slot becomes the ``name`` or ``default_name`` of the type.
         """
         if slot.name != NAME_SLOT:
             raise UnsupportedLinkMLError(
@@ -378,9 +376,9 @@ class _SchemaConverter:
         return ret
 
     def convert_slot(self, slot, slot_type, what, dtype_spelling=None):
-        """Convert a slot to the HDMFSL dictionary of an attribute, dataset, or group.
+        """Change a slot into the HDMFSL dictionary of an attribute, dataset, or group.
 
-        ``dtype_spelling`` is the value of the slot's ``dtype`` annotation, if it has one.
+        ``dtype_spelling`` is the value of the ``dtype`` annotation of the slot, if it has one.
         """
         _check_fields(slot, _SLOT_FIELDS, what)
         if slot.description is None:
@@ -431,14 +429,14 @@ class _SchemaConverter:
                     "%s is an attribute slot and cannot be multivalued; use an array for its shape." % what
                 )
             if not slot.required:
-                # an omitted LinkML required means optional; HDMFSL defaults an attribute to required
+                # LinkML: no required means optional. HDMFSL: an attribute is required by default.
                 spec['required'] = False
         else:
             spec.update(self.convert_quantity(slot))
         return spec
 
     def convert_include(self, slot, slot_type, what):
-        """Convert a slot whose range is a class to an unnamed include (data_type_inc) of that type."""
+        """Change a slot whose range is a class into an include (data_type_inc) of that type, with no name."""
         rng = slot.range
         included_type = self.class_spec_type(self.classes[rng])
         if slot_type != included_type:
@@ -446,8 +444,8 @@ class _SchemaConverter:
                 "%s is a %s slot but its range '%s' is a %s type." % (what, slot_type, rng, included_type)
             )
         if slot.name != snake_case(rng):
-            # the slot name of an unnamed include is derived from the type, so any other name would be
-            # a name for the include, which is not mapped yet
+            # The slot name of an include with no name comes from the type. A different slot name is
+            # a name for the include, which the reader does not map yet.
             raise UnsupportedLinkMLError(
                 "%s includes '%s' but is not named '%s'. Named includes are not supported yet."
                 % (what, rng, snake_case(rng))
@@ -460,7 +458,7 @@ class _SchemaConverter:
 
     @staticmethod
     def convert_quantity(slot):
-        """Map slot required and multivalued to the HDMFSL quantity, omitting the default of 1."""
+        """Map the slot required and multivalued to the HDMFSL quantity. Do not write the default of 1."""
         required, multivalued = bool(slot.required), bool(slot.multivalued)
         if required and not multivalued:
             return {}
@@ -468,7 +466,7 @@ class _SchemaConverter:
         return {'quantity': quantity}
 
     def convert_shape(self, slot, what):
-        """Map a slot's array (or any_of of arrays) to HDMFSL dims and shape."""
+        """Map the array of a slot (or an any_of of arrays) to HDMFSL dims and shape."""
         if _is_set(slot.any_of):
             if _is_set(slot.array):
                 raise UnsupportedLinkMLError("%s has both array and any_of." % what)
@@ -502,8 +500,8 @@ class _SchemaConverter:
     def convert_array(array, what):
         """Map a LinkML array expression to HDMFSL (dims, shape).
 
-        An array with no dimensions means any shape, which HDMFSL expresses by giving no shape, so
-        both are returned as None.
+        An array with no dimensions means all shapes. In HDMFSL, this is no shape. Thus, the function
+        returns None for the two.
         """
         _check_fields(array, _ARRAY_FIELDS, "%s, array" % what)
         if not array.dimensions:
@@ -511,12 +509,12 @@ class _SchemaConverter:
         dims, shape = [], []
         for i, dim in enumerate(array.dimensions):
             _check_fields(dim, _DIMENSION_FIELDS, "%s, dimension %d" % (what, i))
-            # the original HDMFSL label is in the description when the alias holds an identifier-safe
-            # version of it, and in the alias otherwise
+            # If the alias is an identifier made from the HDMFSL label, the description has the label.
+            # If not, the alias is the label.
             dims.append(dim.description if dim.description is not None else dim.alias)
             shape.append(dim.exact_cardinality)
         if all(d is None for d in dims):
-            dims = None  # Spec fills in dim_0, dim_1, ...
+            dims = None  # Spec adds dim_0, dim_1, ...
         elif any(d is None for d in dims):
             raise UnsupportedLinkMLError("%s: either every dimension has an alias or none does." % what)
         return dims, shape

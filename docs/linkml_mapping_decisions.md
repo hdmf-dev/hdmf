@@ -1,26 +1,24 @@
 ## Decisions and open questions for the LinkML mapping conventions
 
-This comment collects the choices in these conventions that the group should confirm before the reader and writer depend on them. Each item has an example, the options with pros and cons, and links. Facts marked "checked" were run locally against the fixtures in this PR with `linkml-runtime` 1.12.1 and the `linkml` toolchain (`linkml-lint`, `gen-pydantic`, `gen-json-schema`).
+This document lists the choices in the conventions that the team must confirm before the reader and the writer use them. Each item has an example, the options, and links. "Checked" shows a fact that we tested with `linkml-runtime` 1.12.1 and the `linkml` tools (`linkml-lint`, `gen-pydantic`, `gen-json-schema`, and others).
 
-There are two kinds of item:
+- **Decisions for the team** (A, B): the two options give the same `Spec`. The choice changes the LinkML data and how other LinkML tools use it.
+- **Open questions** (1–12): not decided. Questions 1–8 do not change the `Spec` of the test namespace. Questions 9–12 are HDMFSL features that have no mapping yet. Each one has a pair with a proposed LinkML form in `tests/unit/linkml_tests/pairs/`.
 
-- **Decisions for the team** (A, B): both options work for the `Spec` round trip. The choice affects what LinkML data looks like and how other LinkML tools treat it.
-- **Open questions** (1–12): not decided yet. Questions 1–8 do not change the round trip for the test namespace, but each becomes harder to change once more schemas and code exist. Questions 9–12 are HDMFSL features that have no mapping yet. Each one has a pair with a proposed LinkML form in `tests/unit/linkml_tests/pairs/`.
-
-The last section compares these conventions with [nwb-linkml](https://github.com/p2p-ld/nwb-linkml), which translates the same schemas to LinkML, and notes where it bears on the items above.
+The last section compares the conventions with [nwb-linkml](https://github.com/p2p-ld/nwb-linkml), which also changes the HDMF and NWB schemas into LinkML.
 
 | # | Item | Changes the `Spec` round trip? | Decide before |
 |---|---|---|---|
-| A | `identifier` or `key` for the `name` slot | No | LinkML instance data or RDF export |
-| B | Typed children as a list or a dictionary | No | LinkML instance data |
-| 1 | Permanent schema URIs | No | Publishing any LinkML schema |
-| 2 | Where `hdmf-linkml-types` lives | No, but affects loading | Loading more than one namespace |
-| 3 | "No shape": scalar or any shape? | No | LinkML-native validation |
-| 4 | Generators ignore arrays inside `any_of` | No | Using generated code |
-| 5 | Verbatim dimension aliases | No | A generator that needs identifiers |
-| 6 | The reserved `name` slot | Only on a collision | Converting extensions |
-| 7 | Annotation tag names (`spec_type`) | No | More annotations are added |
-| 8 | `prefixes` and `default_prefix`: keep or remove | No, but the `linkml` prefix affects some generators | Users run LinkML generators on the schemas |
+| A | `identifier` or `key` for the `name` slot | No | LinkML data or RDF output |
+| B | Typed children as a list or a dictionary | No | LinkML data |
+| 1 | Permanent schema URIs | No | The first published LinkML schema |
+| 2 | The location of `hdmf-linkml-types` | No, but it changes how schemas load | Loading more than one namespace |
+| 3 | "No shape": a scalar or all shapes? | No | Validation with LinkML tools |
+| 4 | Generators ignore arrays in `any_of` | No | Use of code that LinkML generators make (for example Pydantic classes) |
+| 5 | Dimension labels as written | No | A generator that needs identifiers |
+| 6 | The reserved `name` slot | Only if an attribute is named `name` | Conversion of extensions |
+| 7 | Annotation tag names (`spec_type`) | No | We add more annotations |
+| 8 | `prefixes` and `default_prefix`: keep or remove | No, but some generators need the `linkml` prefix | Users run LinkML generators |
 | 9 | A named dataset with attributes | Yes: no mapping yet | Reading NWB core (`TimeSeries.data`) |
 | 10 | A named group with no type | Yes: no mapping yet | Reading NWB core (`NWBFile`) |
 | 11 | Fixed values and default values (`value`, `default_value`) | Yes: no mapping yet | Reading NWB core |
@@ -32,7 +30,9 @@ The last section compares these conventions with [nwb-linkml](https://github.com
 
 ### A. `identifier: true` or `key: true` for the `name` slot
 
-**The difference:** one word in the `name` slot. Pair: `tests/unit/linkml_tests/pairs/01_minimal/` (`linkml/` and `linkml-key/`).
+**Files:** [`pairs/01_minimal/linkml/things.yaml`](../tests/unit/linkml_tests/pairs/01_minimal/linkml/things.yaml), [`pairs/01_minimal/linkml-key/things.yaml`](../tests/unit/linkml_tests/pairs/01_minimal/linkml-key/things.yaml), [`reader.py`](../src/hdmf/spec/linkml/reader.py) (`NAME_SLOT`)
+
+**The difference:** one word in the `name` slot. Pair: `pairs/01_minimal/` (`linkml/` and `linkml-key/`).
 
 <table>
 <tr><th>HDMFSL</th><th>LinkML: <code>identifier</code> (current)</th><th>LinkML: <code>key</code></th></tr>
@@ -105,21 +105,25 @@ children:
 </td></tr>
 </table>
 
-- [`identifier`](https://linkml.io/linkml-model/latest/docs/identifier/): the name is unique in **all** the data. The two `data` objects are one object. In RDF and JSON-LD, they become one node.
+- [`identifier`](https://linkml.io/linkml-model/latest/docs/identifier/): the name is unique in **all** the data. Thus, the two `data` objects are one object. In RDF and JSON-LD, they become one node.
 - [`key`](https://linkml.io/linkml-model/latest/docs/key/): the name is unique only **in its container**. This is the HDMF rule.
 
-`linkml-validate` does not check uniqueness for either option (checked). Both options permit a dictionary of children (B) ([inlining as a dictionary](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-dictionary)). The reader gives the same `Spec` for both.
+`linkml-validate` does not check uniqueness for the two options (checked). The two options permit a dictionary of children (B, [inlining as a dictionary](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-dictionary)). The reader gives the same `Spec` for the two options.
 
 | Option | For | Against |
 |---|---|---|
-| `identifier: true` (current) | Same as [nwb-linkml](https://nwb-linkml.readthedocs.io/en/latest/api/nwb_linkml/adapters/dataset.html); most tools expect an identifier | Says that names are unique in all the data, which is not true in HDMF; objects with the same name become one in RDF output |
+| `identifier: true` (current) | Same as [nwb-linkml](https://nwb-linkml.readthedocs.io/en/latest/api/nwb_linkml/adapters/dataset.html); most tools expect an identifier | Names are not unique in all the HDMF data; objects with the same name become one in RDF output |
 | `key: true` | The same rule as HDMF; permits a dictionary of children | Different from nwb-linkml; not frequent in LinkML examples |
+
+**Recommended:** `key: true`. It has the HDMF meaning (a name is unique in its parent), and it is a one-word change.
 
 ### B. Typed children as a list (`inlined_as_list`) or a dictionary (`inlined`)
 
-**The difference:** one word on each include slot. The `Spec` is the same. Only the LinkML data changes. Pair: `tests/unit/linkml_tests/pairs/05_includes/` (`linkml/` and `linkml-inlined/`).
+**Files:** [`pairs/05_includes/linkml/things.yaml`](../tests/unit/linkml_tests/pairs/05_includes/linkml/things.yaml), [`pairs/05_includes/linkml-inlined/things.yaml`](../tests/unit/linkml_tests/pairs/05_includes/linkml-inlined/things.yaml)
 
-**The schema.** A `Thing` has zero or more `Data` objects:
+**The difference:** one word on each include slot. The `Spec` is the same. Only the LinkML data changes. Pair: `pairs/05_includes/` (`linkml/` and `linkml-inlined/`).
+
+**The schema.** `DynamicTable` in `hdmf-common` (`table.yaml`) has zero or more `VectorData` columns. Only the `VectorData` include is shown. The `name` slot comes from `Container` (`is_a`).
 
 <table>
 <tr><th>HDMFSL</th><th>LinkML: list (current)</th><th>LinkML: dictionary</th></tr>
@@ -127,127 +131,108 @@ children:
 
 ```yaml
 groups:
-- data_type_def: Thing
-  doc: A group type.
+- data_type_def: DynamicTable
+  data_type_inc: Container
+  doc: A group containing multiple datasets ...
   datasets:
-  - data_type_inc: Data
-    doc: Zero or more Data objects.
+  - data_type_inc: VectorData
+    doc: Vector columns, including index columns,
+      of this dynamic table.
     quantity: '*'
-datasets:
-- data_type_def: Data
-  doc: The root dataset type.
+  # colnames, description, id, and
+  # meanings_tables not shown
 ```
 
 </td><td>
 
 ```yaml
-Thing:
-  description: A group type.
+DynamicTable:
+  is_a: Container
+  description: A group containing multiple datasets ...
   annotations:
     spec_type: group
   attributes:
-    name:
-      identifier: true
-      range: string
-      required: true
-    data:
-      description: Zero or more Data objects.
-      range: Data
+    vector_data:
+      description: Vector columns, including index columns, of this dynamic table.
+      range: VectorData
       multivalued: true
       inlined_as_list: true
       annotations:
         spec_type: dataset
-Data:
-  description: The root dataset type.
-  annotations:
-    spec_type: dataset
-  attributes:
-    name:
-      identifier: true
-      range: string
-      required: true
+    # colnames, description, id, and meanings_tables not shown
 ```
 
 </td><td>
 
 ```yaml
-Thing:
-  description: A group type.
+DynamicTable:
+  is_a: Container
+  description: A group containing multiple datasets ...
   annotations:
     spec_type: group
   attributes:
-    name:
-      identifier: true
-      range: string
-      required: true
-    data:
-      description: Zero or more Data objects.
-      range: Data
+    vector_data:
+      description: Vector columns, including index columns, of this dynamic table.
+      range: VectorData
       multivalued: true
       inlined: true
       annotations:
         spec_type: dataset
-Data:
-  description: The root dataset type.
-  annotations:
-    spec_type: dataset
-  attributes:
-    name:
-      identifier: true
-      range: string
-      required: true
+    # colnames, description, id, and meanings_tables not shown
 ```
 
 </td></tr>
 </table>
 
-**The data.** One `Thing` with two `Data` objects:
+**The data.** A `trials` table with the columns `start_time` and `stop_time`. The values of the columns are not shown (question 12).
 
 <table>
 <tr><th>HDMF file</th><th>LinkML data: list</th><th>LinkML data: dictionary</th></tr>
 <tr><td>
 
 ```
-thing1/
-  data_a
-  data_b
+trials/           DynamicTable
+  start_time      VectorData
+  stop_time       VectorData
 ```
 
 </td><td>
 
 ```yaml
-name: thing1
-data:
-  - name: data_a
-  - name: data_b
+name: trials
+vector_data:
+  - name: start_time
+  - name: stop_time
 ```
 
 </td><td>
 
 ```yaml
-name: thing1
-data:
-  data_a: {}
-  data_b: {}
+name: trials
+vector_data:
+  start_time: {}
+  stop_time: {}
 ```
 
 </td></tr>
 </table>
 
-`linkml-validate` with the `05_includes` pair (checked):
+`linkml-validate` with this example (checked). The `05_includes` pair gives the same results:
 
 | Data | List schema | Dictionary schema |
 |---|---|---|
 | List | No issues | Error |
 | Dictionary | Error | No issues |
-| List with two children named `data_a` | **No issues** (HDMF does not permit this) | Cannot be written: a dictionary has one entry for each name |
+| List with two columns named `start_time` | **No issues** (HDMF does not permit this) | Not possible: a dictionary has one entry for each name |
 
 Docs: [inlining as a list](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-list), [inlining as a dictionary](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-dictionary).
 
 | Option | For | Against |
 |---|---|---|
-| List (current) | Simple; the sequence is clear; works with or without a key | Permits two children with the same name, which HDMF does not permit; to find a child by name, a tool must read the list |
-| Dictionary | The same as an HDMF group (children by name); two children with the same name are not possible | The `name` slot must be a key or an identifier (A); some formats do not keep the sequence of a dictionary |
+| List (current) | Simple; keeps the sequence; works with or without a key | Permits two children with the same name (HDMF does not); a tool must read the list to find a child by name |
+| Dictionary | The same as an HDMF group (children by name); two children cannot have the same name | The `name` slot must be a key or an identifier (A); some formats do not keep the sequence of a dictionary |
+
+**Recommended:** Dictionary (`inlined: true`). It is the same as an HDMF group, and two children cannot have the same name.
 
 ---
 
@@ -255,54 +240,104 @@ Docs: [inlining as a list](https://linkml.io/linkml/schemas/inlining.html#inlini
 
 ### 1. Permanent schema URIs
 
-**Now:** placeholders under `https://w3id.org/hdmf/test/`, e.g. `id: https://w3id.org/hdmf/test/sparse`.
+**Files:** [`fixtures/base.yaml`](../tests/unit/linkml_tests/fixtures/base.yaml), [`fixtures/sparse.yaml`](../tests/unit/linkml_tests/fixtures/sparse.yaml), [`pairs/09_multi_file/linkml/`](../tests/unit/linkml_tests/pairs/09_multi_file/linkml/)
 
-**Why it matters.** LinkML derives a URI for every class and slot from the schema's default prefix ([URIs and mappings](https://linkml.io/linkml/schemas/uris-and-mappings.html)). With the current fixtures (checked):
+**Now:** temporary URIs in `https://w3id.org/hdmf/test/`, for example `id: https://w3id.org/hdmf/test/sparse`.
+
+**Why it is important.** LinkML makes a URI for each class and slot from the schema `id` ([URIs and mappings](https://linkml.io/linkml/schemas/uris-and-mappings.html)). With the current fixtures (checked):
 
 ```
 CSRMatrix  -> https://w3id.org/hdmf/test/sparse/CSRMatrix
 Container  -> https://w3id.org/hdmf/test/base/Container
 ```
 
-These URIs end up in RDF, JSON-LD and OWL output and in anyone's data that uses them, so changing them later breaks those references. The reader doesn't use them. `w3id.org/hdmf/` is not registered today, so these URLs don't resolve.
+These URIs go into RDF, JSON-LD, and OWL output, and into the data of other users. If we change them later, those references break. The reader does not use them. `w3id.org/hdmf/` is not registered now. Thus, these URLs do not open.
 
 | Option | Example | For | Against |
 |---|---|---|---|
-| w3id.org redirect | `https://w3id.org/hdmf/hdmf-common/sparse` | Permanent; LinkML itself uses `w3id.org/linkml/`; the redirect target can move | One-time PR to [perma-id/w3id.org](https://github.com/perma-id/w3id.org); needs an owner |
-| GitHub Pages | `https://hdmf-dev.github.io/linkml/hdmf-common/sparse` | Under our control; can serve the YAML | Tied to the hosting; moving it breaks the URIs |
-| Schema docs on Read the Docs | `https://hdmf-common-schema.readthedocs.io/...` | Exists already | Read the Docs URLs are versioned pages, not identifiers |
+| w3id.org redirect | `https://w3id.org/hdmf/hdmf-common/sparse` | Permanent; LinkML uses `w3id.org/linkml/`; the target can move | One PR to [perma-id/w3id.org](https://github.com/perma-id/w3id.org); needs an owner |
+| GitHub Pages | `https://hdmf-dev.github.io/linkml/hdmf-common/sparse` | We control it; it can show the YAML | If the site moves, the URIs break |
+| Schema docs on Read the Docs | `https://hdmf-common-schema.readthedocs.io/...` | Exists now | These URLs are pages for one version, not identifiers |
 
-**To decide:** Do we want permanent identifiers now? Should the version be in the path (`.../hdmf-common/1.10.0/sparse`) or only in the schema's `version` field? Who owns the redirect? The doc already says this will be settled with the LinkML team; it's listed here so it isn't lost.
+**To decide:** Do we want permanent URIs now? Do we put the version in the path (`.../hdmf-common/1.10.0/sparse`) or only in the `version` field? Who owns the redirect? The mapping doc says that we will decide this with the LinkML team. It is here as a reminder.
 
-### 2. Where `hdmf-linkml-types` lives
+**Recommended:** A w3id.org redirect, with the version only in the `version` field. The URIs stay permanent, and LinkML uses the same service.
 
-**Why the import is necessary:** a LinkML range must have a definition. `hdmf-linkml-types` defines the HDMFSL dtypes (for example `uint32`) as LinkML types. HDMFSL has these dtypes in the language, not in a schema file. Thus, the reader uses these types to read each range, but it does not add this import to the HDMFSL `schema` list. The reader finds the types schema by its schema name, not by the import text. Thus, the import can be a name, a relative path, or a URI.
+### 2. The location of `hdmf-linkml-types`
 
-**Now:** each schema in `fixtures/` imports it by local name (`imports: [hdmf-linkml-types]`), which LinkML resolves as a file next to the importing schema ([local imports](https://linkml.io/linkml/schemas/imports.html#local-imports)). The test pairs in `tests/unit/linkml_tests/pairs/` import one copy with a relative path (`../../../fixtures/hdmf-linkml-types`).
+**Files:** [`fixtures/hdmf-linkml-types.yaml`](../tests/unit/linkml_tests/fixtures/hdmf-linkml-types.yaml), [`pairs/09_multi_file/linkml/`](../tests/unit/linkml_tests/pairs/09_multi_file/linkml/), [`reader.py`](../src/hdmf/spec/linkml/reader.py) (`TYPES_SCHEMA_NAME`)
 
-**The issue.** This works for one namespace in one folder. Once several namespaces each carry their own copy, it can go wrong:
+**Why the import is necessary.** A LinkML range must have a definition. `hdmf-linkml-types` defines the HDMFSL dtypes (for example `uint32`) as LinkML types. HDMFSL has these dtypes in the language, not in a schema file. Thus, the reader uses these types for each range, but it does not add this import to the HDMFSL `schema` list. The reader finds the types schema by its name, not by the import text. Thus, the import can be a name, a relative path, or a URI.
+
+**Now:** each schema in `fixtures/` imports it by name (`imports: [hdmf-linkml-types]`). LinkML finds the file in the folder of the schema ([local imports](https://linkml.io/linkml/schemas/imports.html#local-imports)). The pairs import one copy with a relative path (`../../../fixtures/hdmf-linkml-types`).
+
+**The problem.** This works for one namespace in one folder. If each namespace has its own copy, the copies can become different:
 
 ```
 hdmf-common/        hdmf-linkml-types.yaml   (copy A)
 ndx-my-extension/   hdmf-linkml-types.yaml   (copy B, edited later)
 ```
 
-If the copies differ, a schema can validate in one setup and not another, with no error.
+Then a schema can be valid in one setup and not valid in a different setup, and no tool gives an error.
 
 | Option | Import looks like | For | Against |
 |---|---|---|---|
-| Copy next to each namespace (current) | `hdmf-linkml-types` | Self-contained folders; works today | Copies can drift apart |
-| Relative path to one copy (test pairs) | `../../../fixtures/hdmf-linkml-types` | One copy; all LinkML tools find it with no import map | Correct only in one repository; each folder has a different path |
-| One copy shipped in the HDMF package | `hdmf-linkml-types`, mapped to the packaged file | One source of truth, versioned with HDMF | Non-HDMF LinkML tools need to be told where it is |
-| One copy published at its URI | `https://w3id.org/hdmf/hdmf-linkml-types` | Any LinkML tool can fetch it | Depends on question 1; needs the network unless cached |
+| A copy in each namespace folder (current) | `hdmf-linkml-types` | Each folder is complete; works now | The copies can become different |
+| A relative path to one copy (pairs) | `../../../fixtures/hdmf-linkml-types` | One copy; all LinkML tools find it without an import map | Correct only in one repository; each folder has a different path |
+| One copy in the HDMF package | `hdmf-linkml-types`, mapped to the file in the package | One copy, with the HDMF version | Other LinkML tools must get the location |
+| One copy at a public URI | `https://w3id.org/hdmf/hdmf-linkml-types` | All LinkML tools can get it | Needs question 1; needs the network or a local copy |
 
-`SchemaView` takes an `importmap` argument that maps an import name to a local path (checked: present in `linkml-runtime` 1.12.1), so options 2 and 3 can be combined: a URI in the schema, the packaged file at load time.
+The `importmap` argument of `SchemaView` maps an import name to a local path (checked). Thus, we can use the last two options together: a URI in the schema, and the file in the package when HDMF loads the schema.
 
-### 3. Does "no shape" mean scalar or any shape?
+**How a user links it (with a w3id URI).** An extension schema imports the URI:
 
-**Now:** a spec without `shape`/`dims` gets no `array`, so in LinkML it holds a single scalar.
+```yaml
+imports:
+  - linkml:types
+  - https://w3id.org/hdmf/hdmf-linkml-types
+```
 
-**The issue.** HDMF's validator accepts any shape when a spec has no `shape`. From `check_shape` in `src/hdmf/validate/validator.py` (checked):
+Each tool gets the file in a different way (checked with LinkML 1.12.1):
+
+| Who loads the schema | How the file is found | Network |
+|---|---|---|
+| HDMF (the reader) | `SchemaView(..., importmap={"https://w3id.org/hdmf/hdmf-linkml-types": <file in the hdmf package>})` | No |
+| A LinkML tool with no import map (`linkml-lint`, `linkml-validate`) | It adds `.yaml` and downloads `https://w3id.org/hdmf/hdmf-linkml-types.yaml` | Yes |
+| A generator with `--importmap` (`gen-pydantic`, `gen-python`, `gen-doc`) | A JSON file that maps the URI to a local copy | No |
+
+With the import map, the range `uint32` resolves with no network. Without it, the load fails now with `HTTPError 404`, because `w3id.org/hdmf/` is not registered. `linkml-lint` and `linkml-validate` have no `--importmap` option. Thus, they need the URI to work.
+
+**Where the redirect goes.** A w3id redirect is an `.htaccess` file in [perma-id/w3id.org](https://github.com/perma-id/w3id.org). We add it with one pull request, and we choose the target. LinkML uses this now (checked):
+
+```
+https://w3id.org/linkml/types.yaml
+  -> https://linkml.github.io/linkml-model/linkml_model/model/schema/types.yaml
+  -> https://linkml.io/linkml-model/linkml_model/model/schema/types.yaml   (200, text/yaml)
+```
+
+| Possible target | Example | Notes |
+|---|---|---|
+| A raw file in a GitHub repository | `https://raw.githubusercontent.com/hdmf-dev/hdmf/<tag>/src/hdmf/.../hdmf-linkml-types.yaml` | No hosting work. A redirect to a tag keeps each version fixed. |
+| GitHub Pages | `https://hdmf-dev.github.io/hdmf-linkml/hdmf-linkml-types.yaml` | It can also send HTML docs to a browser (the `Accept` header). |
+| Read the Docs | A static file in the HDMF docs | Possible, but the URLs change for each version. |
+
+Important points:
+
+- **The URI is the identity of the file.** The target is only where the file is now. If the file moves, we change the `.htaccess`, and the schemas do not change. Thus, schemas must use the w3id URI, not a GitHub URL.
+- **Versions.** An import with no version always gets the latest file. If a later version removes a type, old schemas break. A version in the path (for example `https://w3id.org/hdmf/hdmf-linkml-types/1.0`, with a redirect to a tag) prevents this. This is the version question in question 1.
+- **HDMF does not need the network.** It maps the URI to the copy in the package. Only tools outside HDMF download the file.
+- **Two sources.** HDMF uses the package copy, and other tools use the redirect target. Each release must publish the two from the same commit. If not, the two copies can become different.
+- **An owner.** A person or team must own the `w3id.org/hdmf/` folder and approve changes to it.
+
+**Recommended:** One copy in the HDMF package, mapped with `importmap`. There is one copy, with the HDMF version. Later, add a URI import when question 1 is decided.
+
+### 3. Does "no shape" mean a scalar or all shapes?
+
+**Files:** [`pairs/07_no_shape/`](../tests/unit/linkml_tests/pairs/07_no_shape/), [`pairs/13_dataset_type_dtype/linkml/things.yaml`](../tests/unit/linkml_tests/pairs/13_dataset_type_dtype/linkml/things.yaml)
+
+**Now:** a spec with no `shape` and no `dims` gets no `array`. Thus, in LinkML it holds one scalar. Pair: `pairs/07_no_shape/` (`linkml/` and `linkml-empty-array/`).
+
+**The problem.** If a spec has no `shape`, the HDMF validator accepts all shapes. From `check_shape` in `src/hdmf/validate/validator.py` (checked):
 
 ```python
 check_shape(None, None)    # True: a scalar is fine
@@ -310,21 +345,25 @@ check_shape(None, (2,))    # True: an array is fine too
 check_shape([None], None)  # False: shape [null] requires an array
 ```
 
-So for an attribute with `dtype: text` and no shape, HDMF accepts both `"hello"` and `["a", "b"]`, while LinkML validation accepts only `"hello"`. This matters most for `Data`: a plain `Data` object in LinkML would hold a scalar, though in practice every `VectorData` is an array.
+Thus, for an attribute with `dtype: text` and no shape, HDMF accepts `"hello"` and `["a", "b"]`. LinkML accepts only `"hello"`. This is most important for `Data`: in LinkML, a `Data` object holds a scalar, but each `VectorData` in a file is an array.
 
 | Option | LinkML | Accepts `"hello"` | Accepts `["a", "b"]` | Notes |
 |---|---|---|---|---|
-| Scalar (current) | no `array` | yes | no | Matches how most HDMF specs without a shape are used |
+| Scalar (current) | no `array` | yes | no | Most HDMF specs with no shape hold a scalar |
 | Any array | `array: {}` | no | yes | `gen-pydantic` produces `AnyShapeArray[...]` (checked) |
-| Either | `any_of: [{array: {}}, {range: text}]` | yes | yes | HDMF's exact meaning, but generators ignore the array branch (question 4) |
+| Either | `any_of: [{array: {}}, {range: text}]` | yes | yes | The HDMF meaning, but generators ignore the array (question 4) |
 
-All three are lossless for `Spec`: the reader maps each back to "no shape". This only matters once LinkML tools validate HDMF data, which is outside this epic. Docs: [arrays](https://linkml.io/linkml/schemas/arrays.html), [any shape](https://linkml.io/linkml/schemas/arrays.html#any).
+The three options give the same `Spec`: the reader changes each one to "no shape". The problem starts only when LinkML tools validate HDMF data. That is not part of this epic. Docs: [arrays](https://linkml.io/linkml/schemas/arrays.html), [any shape](https://linkml.io/linkml/schemas/arrays.html#any).
 
-### 4. Generators ignore arrays inside `any_of`
+**Recommended:** Keep a scalar (no `array`) for now. It has no effect on `Spec`. Decide again when LinkML validation of HDMF data starts.
 
-**Now:** the doc maps HDMFSL's multiple allowed shapes to `any_of` of `array` expressions. No type in scope uses this.
+### 4. Generators ignore arrays in `any_of`
 
-**The issue (checked).** For a slot allowing a 1-D or a 2-D array:
+**Files:** [`pairs/04_datasets/linkml/things.yaml`](../tests/unit/linkml_tests/pairs/04_datasets/linkml/things.yaml), [`pairs/07_no_shape/README.md`](../tests/unit/linkml_tests/pairs/07_no_shape/README.md)
+
+**Now:** an HDMFSL spec with more than one shape becomes `any_of` with one `array` for each shape. Pair: `pairs/04_datasets/` (`points`).
+
+**The problem (checked).** A slot that accepts a 1-D array or a 2-D array:
 
 ```yaml
 m:
@@ -336,33 +375,43 @@ m:
         dimensions: [{alias: x}, {alias: y, exact_cardinality: 3}]
 ```
 
-`linkml-lint` accepts it, but `gen-pydantic` generates `m: Optional[float]` and `gen-json-schema` generates `"type": "number"`: both treat `m` as a single number. The reader and writer are unaffected, since they read the schema directly, but code generated from these schemas would reject valid data. Docs: [boolean constraints (`any_of`)](https://linkml.io/linkml/schemas/advanced.html#boolean-constraints), [arrays](https://linkml.io/linkml/schemas/arrays.html).
+`linkml-lint` accepts it. But `gen-pydantic` makes `m: Optional[float]`, and `gen-json-schema` makes `"type": "number"`. Thus, the two tools use `m` as one number. The reader and the writer read the LinkML schema, and the schema is correct. Thus, this does not change them. But the output of these generators (Pydantic classes, JSON Schema) rejects valid array data. Docs: [boolean constraints (`any_of`)](https://linkml.io/linkml/schemas/advanced.html#boolean-constraints), [arrays](https://linkml.io/linkml/schemas/arrays.html).
 
 | Option | For | Against |
 |---|---|---|
-| Keep `any_of` (current) | Says exactly what HDMFSL says | Generated code is wrong until LinkML supports it |
-| Widen to `array: {minimum_number_dimensions: 1, maximum_number_dimensions: 2}` and keep the alternatives in an annotation | May work with generators (not yet tested) | Loses the per-alternative sizes in LinkML terms; the reader needs the annotation |
-| Report upstream to [linkml/linkml](https://github.com/linkml/linkml/issues) | Fixes it for everyone | We don't control the timeline |
+| Keep `any_of` (current) | The same meaning as HDMFSL | The output of LinkML generators is wrong until LinkML supports it |
+| `array: {minimum_number_dimensions: 1, maximum_number_dimensions: 2}`, and the shapes in an annotation | Possibly works with generators (not tested) | LinkML does not know the sizes of each shape; the reader needs the annotation |
+| Tell LinkML ([linkml/linkml](https://github.com/linkml/linkml/issues)) | Repairs it for all users | We do not control when |
 
-These aren't exclusive: we could keep `any_of` and report upstream.
+We can do two options: keep `any_of`, and tell LinkML.
 
-### 5. Dimension aliases copied verbatim
+**Recommended:** Keep `any_of`, and tell LinkML. The LinkML schema has the HDMFSL meaning. Only the output of LinkML generators (for example Pydantic classes from `gen-pydantic`) is wrong.
 
-**Now:** `alias` holds the HDMFSL label as written, e.g. `alias: number of rows in the matrix + 1`.
+`Oliver`: is there reasonable use case to use LinkML generators?
 
-**The issue.** The metamodel types [`alias`](https://linkml.io/linkml-model/latest/docs/alias/) as a plain string, and `linkml-lint`, `gen-pydantic` and `gen-json-schema` all accept these labels (checked; the generators pass them through as metadata). But every example in the [arrays docs](https://linkml.io/linkml/schemas/arrays.html) uses identifier-like names (`x`, `min_card`). A future generator that turns dimensions into variable, argument or xarray dimension names could need identifiers.
+### 5. Dimension labels as written
+
+**Files:** [`pairs/03_attributes/linkml/things.yaml`](../tests/unit/linkml_tests/pairs/03_attributes/linkml/things.yaml), [`reader.py`](../src/hdmf/spec/linkml/reader.py) (`_DIMENSION_FIELDS`)
+
+**Now:** `alias` holds the HDMFSL label as written, for example `alias: number of rows in the matrix + 1`.
+
+**The problem.** In LinkML, [`alias`](https://linkml.io/linkml-model/latest/docs/alias/) is a string. `linkml-lint`, `gen-pydantic`, and `gen-json-schema` accept these labels (checked). But each example in the [arrays docs](https://linkml.io/linkml/schemas/arrays.html) uses an identifier (`x`, `min_card`). A future generator can change dimensions into variable names or xarray dimension names. That generator can need identifiers. Pair: `pairs/03_attributes/` uses the second option for `rows, columns`.
 
 | Option | Example | For | Against |
 |---|---|---|---|
-| Verbatim (current) | `alias: number of rows in the matrix + 1` | Lossless with no extra fields; what users see doesn't change | Not a valid identifier |
-| Identifier plus original label | `alias: number_of_rows_in_the_matrix_1`, `description: number of rows in the matrix + 1` | Safe for any generator; still lossless | Two fields to keep in sync; sanitizing can collide (`a+b` and `a-b` both become `a_b`) |
-| Identifier only | `alias: number_of_rows_in_the_matrix_1` | Cleanest LinkML | Loses the label; breaks the round trip |
+| As written (current) | `alias: number of rows in the matrix + 1` | No data is lost; no more fields; users see the same label | Not a valid identifier |
+| Identifier and the label | `alias: number_of_rows_in_the_matrix_1`, `description: number of rows in the matrix + 1` | Safe for all generators; no data is lost | Two fields must agree; two labels can give the same identifier (`a+b` and `a-b` give `a_b`) |
+| Identifier only | `alias: number_of_rows_in_the_matrix_1` | The simplest LinkML | The label is lost; the round trip breaks |
 
-Switching later is mechanical: the writer adds `description`, and the reader prefers it when present.
+A change later is easy: the writer adds `description`, and the reader uses it if it is there.
+
+**Recommended:** An identifier in `alias` and the label in `description`. All generators can use it, and no data is lost. The reader reads this form now (`pairs/03_attributes/`).
 
 ### 6. The reserved `name` slot
 
-**Now:** every root class has a slot called `name` (the identifier, see A), so a type can't also declare an HDMF attribute called `name`. A made-up but legal HDMFSL example:
+**Files:** [`pairs/01_minimal/linkml/things.yaml`](../tests/unit/linkml_tests/pairs/01_minimal/linkml/things.yaml), [`reader.py`](../src/hdmf/spec/linkml/reader.py) (`NAME_SLOT`)
+
+**Now:** each root class has a slot named `name` (the identifier, refer to A). Thus, a type cannot also have an HDMF attribute named `name`. A valid HDMFSL example (not from a real schema):
 
 ```yaml
 groups:
@@ -375,23 +424,27 @@ groups:
     doc: The manufacturer's name for the probe.
 ```
 
-In LinkML, `Probe` would need two different slots called `name`, which is impossible.
+In LinkML, `Probe` must then have two slots named `name`. This is not possible.
 
-**What we know (checked):** no type in HDMF Common (all schema files) or NWB core (the `core/` folder of [nwb-schema](https://github.com/NeurodataWithoutBorders/nwb-schema/tree/dev/core)) declares an HDMF attribute named `name`. Published NWB extensions have not been checked.
+**What we know (checked):** no type in HDMF Common or in NWB core (the `core/` folder of [nwb-schema](https://github.com/NeurodataWithoutBorders/nwb-schema/tree/dev/core)) has an attribute named `name`. We did not examine the published NWB extensions.
 
 | Option | For | Against |
 |---|---|---|
-| Keep `name`, and have the writer raise an error on a collision (current) | Natural instance data; same as nwb-linkml | A legal HDMF schema with such an attribute can't be converted |
-| Always use a name that can't collide, e.g. `hdmf_name` | Never collides | Clutters every instance; differs from nwb-linkml |
-| Rename only on a collision: the HDMF attribute becomes slot `name_` with an annotation recording its real name | Everything converts | One more rule and annotation for a case that may never occur |
+| Keep `name`; the writer gives an error if an attribute is named `name` (current) | Simple data; same as nwb-linkml | The writer cannot change some valid HDMF schemas |
+| A different slot name, for example `hdmf_name` | No conflict | Longer names in all the data; different from nwb-linkml |
+| Change the name only if necessary: the attribute becomes slot `name_`, with an annotation that keeps its real name | All schemas change | One more rule and annotation, for a case that possibly does not occur |
 
-A scan of the extensions in the [NDX catalog](https://nwb-extensions.github.io/) would settle whether this is theoretical.
+To find if this case occurs, examine the extensions in the [NDX catalog](https://nwb-extensions.github.io/).
+
+**Recommended:** Keep `name`, and the writer gives an error. No known schema has an attribute named `name`. Examine the NDX catalog before the first conversion of an extension.
 
 ### 7. Annotation tag names
 
-**Now:** `spec_type` is a plain tag, e.g. `annotations: {spec_type: dataset}`.
+**Files:** [`pairs/03_attributes/linkml/things.yaml`](../tests/unit/linkml_tests/pairs/03_attributes/linkml/things.yaml), [`pairs/08_dtypes/linkml-date-or-datetime/things.yaml`](../tests/unit/linkml_tests/pairs/08_dtypes/linkml-date-or-datetime/things.yaml), [`reader.py`](../src/hdmf/spec/linkml/reader.py) (`SPEC_TYPE_TAG`)
 
-**The issue.** Annotations are open to any tool ([annotations](https://linkml.io/linkml/schemas/annotations.html)), so a generic name like `spec_type` could clash with another tool's annotation on the same schema. LinkML also accepts CURIE tags, which tie the tag to a namespace. Both forms pass `linkml-lint` and load in `SchemaView` (checked):
+**Now:** `spec_type` is a plain tag, for example `annotations: {spec_type: dataset}`.
+
+**The problem.** All tools can use annotations ([annotations](https://linkml.io/linkml/schemas/annotations.html)). Thus, a different tool can use the same tag `spec_type` on the same schema. LinkML also accepts a CURIE tag, which has a prefix. The two forms pass `linkml-lint` and load in `SchemaView` (checked):
 
 ```yaml
 annotations:                 annotations:
@@ -400,15 +453,19 @@ annotations:                 annotations:
 
 | Option | For | Against |
 |---|---|---|
-| Plain `spec_type` (current) | Short and readable | Could clash with other tools' tags |
-| Prefixed, e.g. `hdmf_spec_type` | Clearly ours; no prefix declaration needed | Longer |
-| CURIE, e.g. `hdmf:spec_type` | Formally namespaced; linked-data friendly | Every schema must declare the `hdmf:` prefix; colons in keys are easy to mistype |
+| Plain `spec_type` (current) | Short and easy to read | A different tool can use the same tag |
+| With a word before it, for example `hdmf_spec_type` | Clearly an HDMF tag; no prefix entry | Longer |
+| CURIE, for example `hdmf:spec_type` | Has a namespace; good for linked data | Each schema must have the `hdmf:` prefix; a colon in a key is easy to type incorrectly |
 
-This is cheap to change now and gets more expensive with each annotation added; more are likely (e.g. for dtype spellings or long-form `quantity`).
+A change is easy now. Each new annotation makes it more difficult. We will possibly add more annotations, for example for dtype spellings (the `dtype` annotation in `pairs/08_dtypes/`).
+
+**Recommended:** `hdmf_spec_type`. It is clearly an HDMF tag, and it needs no prefix entry. Change it now, before we add more annotations.
 
 ### 8. `prefixes` and `default_prefix`: keep or remove
 
-**Now:** each namespace schema and each file schema has these fields. The namespace schema of the `02_inheritance` pair is an exception: it has only the `linkml` prefix. The full form is:
+**Files:** [`pairs/02_inheritance/linkml/namespace.yaml`](../tests/unit/linkml_tests/pairs/02_inheritance/linkml/namespace.yaml), [`pairs/01_minimal/linkml/namespace.yaml`](../tests/unit/linkml_tests/pairs/01_minimal/linkml/namespace.yaml)
+
+**Now:** each namespace schema and each file schema has these fields. The namespace schema of `pairs/02_inheritance/` has only the `linkml` prefix. The full form is:
 
 ```yaml
 prefixes:
@@ -417,15 +474,15 @@ prefixes:
 default_prefix: pair_inheritance
 ```
 
-HDMFSL has no equivalent fields. HDMFSL does not give a URI to a type. A type is identified by its namespace name and its type name.
+HDMFSL has no equivalent fields. HDMFSL does not give a URI to a type. The namespace name and the type name identify a type.
 
-**What each part does.** A prefix is a short name for the start of a URI. LinkML uses it to expand a CURIE (a short URI, for example `linkml:types`) to a full URI ([URIs and mappings](https://linkml.io/linkml/schemas/uris-and-mappings.html)).
+**What each part does.** A prefix is a short name for the start of a URI. LinkML uses it to change a CURIE (for example `linkml:types`) into a full URI ([URIs and mappings](https://linkml.io/linkml/schemas/uris-and-mappings.html)).
 
-- `linkml: https://w3id.org/linkml/` expands the import `linkml:types`. Some tools need it (refer to the results below).
+- `linkml: ...` changes the import `linkml:types` into a URI. Some tools need it (refer to the table).
 - `pair_inheritance: ...` is the short name for the URIs of this schema.
-- `default_prefix` gives the start of the URI of each class and slot in the schema. If it is missing, LinkML uses the schema `id` and adds `/`.
+- `default_prefix` is the start of the URI of each class and slot. If it is missing, LinkML uses the schema `id` and adds `/`.
 
-**What changes if they are removed (checked).** The test used the `02_inheritance` pair in four forms: all the fields, only the `linkml` prefix, no fields, and a prefix name with a hyphen.
+**Results without the fields (checked with `pairs/02_inheritance/`):**
 
 | Tool | All the fields | Only the `linkml` prefix | No fields |
 |---|---|---|---|
@@ -433,59 +490,46 @@ HDMFSL has no equivalent fields. HDMFSL does not give a URI to a type. A type is
 | `SchemaView` | Loads | Loads | Loads |
 | `linkml-lint` | No problems | No problems | No problems |
 | `gen-pydantic`, `gen-json-schema`, `gen-owl`, `gen-shacl` | Work | Work | Work |
-| `gen-python`, `gen-jsonld-context` | Work | Work | Fail: `Unknown CURIE prefix: linkml` |
+| `gen-python`, `gen-jsonld-context`, `gen-jsonld`, `gen-rdf`, `gen-yaml` | Work | Work | Fail: `Unknown CURIE prefix: linkml` |
 | Full URI of `Thing` | `.../pairs/inheritance/things/Thing` | Same | Same |
 | URI in the generated output | Short: `things:Thing` | Full: `<https://w3id.org/hdmf/test/pairs/inheritance/things/Thing>` (OWL), `things/Thing` (JSON-LD) | Same as the column to the left |
 
-Results:
+- **The `linkml` prefix is necessary** in each schema that imports `linkml:types`. Without it, the generators that use the older LinkML loader fail. `linkml-lint` does not find this problem.
+- **The schema prefix and `default_prefix` are not necessary.** The URIs do not change. Only the generated output changes: it has full URIs.
+- **A prefix name can have a hyphen** (`pair-inheritance`). `linkml-lint` and all the generators above accept it. Thus, `linkml-mapping.rst` does not have to change `-` to `_`.
 
-- The `linkml` prefix is necessary in each schema that imports `linkml:types`, if users run a generator that uses the older loader (refer to "Why some generators fail" below). Each file schema must also have it, not only the namespace schema.
-- The prefix of the schema and `default_prefix` are not necessary. Without them, the URIs are the same. Only the generated output changes: it has full URIs, not the short form.
-- A prefix name with a hyphen (`pair-inheritance`) passes `linkml-lint` and works with all the generators above. Thus, `docs/source/linkml-mapping.rst` does not have to change `-` to `_` in a prefix name.
-
-**Why some generators fail.** LinkML 1.12.1 has two schema loaders. Each generator uses one of them (the `uses_schemaloader` setting in the source of the generator):
+**Why some generators fail.** LinkML 1.12.1 has two schema loaders. Each generator uses one of them (the `uses_schemaloader` setting in its source):
 
 | Loader | Knows `linkml:` without a prefix entry? | Tools (examples) |
 |---|---|---|
 | `SchemaView` (newer) | Yes | The HDMF reader, `linkml-lint`, `gen-pydantic`, `gen-json-schema`, `gen-owl`, `gen-shacl`, `gen-doc`, `gen-sqla`, `gen-typescript`, `gen-erdiagram`, `gen-linkml` |
 | `SchemaLoader` (older) | No | `gen-python`, `gen-jsonld-context`, `gen-jsonld`, `gen-rdf`, `gen-yaml`, `gen-shex`, `gen-graphql`, `gen-proto`, `gen-csv` |
 
-With no `linkml` prefix, `gen-python`, `gen-jsonld-context`, `gen-jsonld`, `gen-rdf`, and `gen-yaml` failed with `Unknown CURIE prefix: linkml` (checked). LinkML is moving the generators to `SchemaView`, but this work is not complete.
+LinkML is moving the generators to `SchemaView`, but this work is not complete. HDMF does not use these generators. Other users can use them: `gen-python` for Python classes, `gen-yaml` to merge a schema and its imports into one file, and the linked-data generators (question 1).
 
-HDMF does not need these generators now. The reader and the pair tests use only `SchemaView`. Other users can need them:
+**When the prefixes are useful.** The reader never uses them. They are useful only for:
 
-- `gen-python`: Python data classes. `gen-pydantic` gives a better form and uses `SchemaView`.
-- `gen-yaml`: merges a schema and its imports into one file, for example to publish one file.
-- `gen-jsonld-context`, `gen-jsonld`, `gen-rdf`: linked-data output (refer to question 1).
+- **Linked-data output.** The RDF, OWL, SHACL, and JSON-LD generators use them to write short URIs. The meaning does not change.
+- **CURIEs in the schema.** For example `exact_mappings: [nwb:TimeSeries]`, `class_uri`, `slot_uri`, `see_also`, a CURIE tag such as `hdmf:spec_type` (question 7), or `contributors`. The current conventions use none of these.
+- **Imports by URI.** For example `hdmf_common:table`. This is possibly an option for question 2 and for imports between namespaces.
 
-`linkml-lint` does not find this problem. Thus, a schema without the `linkml` prefix looks valid, but it fails in approximately half of the generators.
-
-**A risk when the fields are kept.** The schema `id` and the URI of the schema prefix contain the same text. If one changes and the other does not, the URIs of the classes and slots change, and no tool gives an error.
-
-**When the prefixes are useful in HDMF.** The reader and the HDMF round trip never use them. They are useful only in these cases:
-
-- **Linked-data output.** The RDF, OWL, SHACL, and JSON-LD generators use the prefixes to write short URIs. The output is easier to read, but its meaning does not change. Question 1 (permanent URIs) has more effect here than the prefixes.
-- **CURIEs in the schema.** A schema that has a CURIE must declare its prefix. For example: `exact_mappings: [nwb:TimeSeries]`, `class_uri`, `slot_uri`, `see_also`, a CURIE annotation tag such as `hdmf:spec_type` (question 7), or `contributors` (each item must be a URI or a CURIE). The current conventions use none of these.
-- **Imports by URI.** An import such as `hdmf_common:table` uses a prefix to find a schema at a URI. This can be an option for question 2 and for imports between namespaces.
-
-An undeclared CURIE does not cause an error. We added `exact_mappings: [nwb:Thing]` without an `nwb` prefix. `linkml-lint` found no problems, and `gen-owl` wrote the incorrect URI `<nwb:Thing>`. With the `nwb` prefix, it wrote `<https://w3id.org/nwb/Thing>`.
+An undeclared CURIE does not cause an error (checked). With `exact_mappings: [nwb:Thing]` and no `nwb` prefix, `linkml-lint` found no problems, and `gen-owl` wrote the incorrect URI `<nwb:Thing>`. With the `nwb` prefix, it wrote `<https://w3id.org/nwb/Thing>`.
 
 | Option | For | Against |
 |---|---|---|
-| Keep all the fields (current) | Same as the LinkML templates and most published schemas; short URIs in generated output; ready for CURIEs | More text in each file; the prefix URI and the `id` can become different |
-| Keep only `prefixes: {linkml: https://w3id.org/linkml/}` | All tested tools work; same URIs; nothing can become different from the `id` | Full URIs in generated output; a schema that later uses a CURIE must add its prefix |
-| Remove all the fields | Shortest files | All the generators that use the older loader fail, for example `gen-python`, `gen-yaml`, and `gen-jsonld-context` |
+| Keep all the fields (current) | Same as the LinkML templates; short URIs in generated output; ready for CURIEs | More text; the prefix URI and the `id` can become different, and no tool gives an error |
+| Keep only `prefixes: {linkml: https://w3id.org/linkml/}` | All tested tools work; same URIs | Full URIs in generated output; a schema that uses a CURIE later must add its prefix |
+| Remove all the fields | Shortest files | The generators that use the older loader fail |
 
-**Recommendation:** keep at least the `linkml` prefix. It is one line in each file, and with it all LinkML tools work. Remove it only if the conventions state that only `SchemaView` tools are supported. The namespace schema of the `02_inheritance` pair uses this smallest form.
-
-**To decide:** keep all the fields, or keep only the `linkml` prefix? If the team later uses CURIEs (question 7, mappings to NWB terms, or imports by URI), each schema must declare those prefixes.
-
+**Recommended:** Keep only the `linkml` prefix. All tested tools work, and the URIs cannot become different from the `id`.
 
 ### 9. A named dataset with attributes
 
-**Now:** no mapping. A named dataset in a group is a slot, and a LinkML slot cannot have its own attributes. "Out of scope" in `linkml-mapping.rst` lists only the scalar form. Pair: `tests/unit/linkml_tests/pairs/10_dataset_attributes/`.
+**Files:** [`pairs/10_dataset_attributes/`](../tests/unit/linkml_tests/pairs/10_dataset_attributes/)
 
-**Why it is important.** This form is very frequent in NWB. For example, `TimeSeries.data` is a named dataset with the attributes `unit`, `conversion`, `resolution`, and `offset`.
+**Now:** no mapping. A named dataset in a group is a slot, and a LinkML slot cannot have its own attributes. "Out of scope" in `linkml-mapping.rst` lists only the scalar form. Pair: `pairs/10_dataset_attributes/`.
+
+**Why it is important.** NWB uses this form very frequently. For example, `TimeSeries.data` is a named dataset with the attributes `unit`, `conversion`, `resolution`, and `offset`.
 
 ```yaml
 # HDMFSL                                  # Proposed LinkML
@@ -503,33 +547,41 @@ groups:                                   Recording:
                                               unit: {range: text, required: true, annotations: {spec_type: attribute}}
 ```
 
-**Proposal.** The slot has a *nested class* as its range. The nested class is not an HDMF type. It only describes one named child. It has:
+**Proposal.** The range of the slot is a *nested class*. A nested class is not an HDMF type. It describes only one named child. It has:
 
 - The values of the dataset in a `value` slot (question 12).
-- The attributes as attribute slots, the same as on a type.
-- No `name` slot: the slot name in the parent class is the HDMF name.
+- An attribute slot for each attribute, as on a type.
+- No `name` slot. The slot name in the parent class is the HDMF name.
 
 Questions for the team:
 
 | Question | Options |
 |---|---|
 | How does the reader know that a class is nested? | An annotation `nested: true` (proposed); the `__` in the name; a separate schema file for nested classes |
-| The name of a nested class | `<Parent>__<slot>`, as nwb-linkml does (`linkml-lint` gives the warning `standard_naming`); `<Parent><Slot>` in CamelCase (no warning, but it can be the same as the name of an HDMF type) |
+| The name of a nested class | `<Parent>__<slot>`, as in nwb-linkml (`linkml-lint` gives the warning `standard_naming`); `<Parent><Slot>` (no warning, but it can be the same as an HDMF type name) |
 | Nested classes in a nested class (a named group in a named group) | Allowed, with the name `<Parent>__<slot>__<slot>` |
+
+**Recommended:** A nested class with the annotation `nested: true` and the name `<Parent>__<slot>`. The annotation is clear for the reader, and the name is the same as in nwb-linkml.
 
 ### 10. A named group with no type
 
-**Now:** no mapping. The reader gives the error "Untyped groups are not supported". Pair: `tests/unit/linkml_tests/pairs/11_untyped_group/`.
+**Files:** [`pairs/11_untyped_group/`](../tests/unit/linkml_tests/pairs/11_untyped_group/)
 
-**Why it is important.** `NWBFile` has many groups of this kind, for example `general`, `stimulus`, and `processing`. Their children can be attributes, datasets, groups, and includes.
+**Now:** no mapping. The reader gives the error "Untyped groups are not supported". Pair: `pairs/11_untyped_group/`.
 
-**Proposal.** Use the same nested class as question 9, with `spec_type: group`. The slot uses `inlined: true`. The HDMFSL `quantity` of the group maps to `required` on the slot, the same as for other slots. Thus, questions 9 and 10 have one convention.
+**Why it is important.** `NWBFile` has many groups of this kind, for example `general`, `stimulus`, and `processing`. They can have attributes, datasets, groups, and includes.
+
+**Proposal.** The same nested class as in question 9, with `spec_type: group`. The slot has `inlined: true`. The HDMFSL `quantity` becomes `required` on the slot, as on other slots. Thus, questions 9 and 10 use one convention.
+
+**Recommended:** The same nested class as in question 9. One rule covers questions 9 and 10.
 
 ### 11. Fixed values and default values
 
-**Now:** no mapping. The reader accepts `equals_string` and `ifabsent` only on the `name` slot, for a fixed name and a default name. Pair: `tests/unit/linkml_tests/pairs/12_values/`.
+**Files:** [`pairs/12_values/`](../tests/unit/linkml_tests/pairs/12_values/)
 
-**Why it is important.** NWB core uses both. For example, `TimeSeries.data` has the attribute `conversion` with `default_value: 1.0`.
+**Now:** no mapping. The reader accepts `equals_string` and `ifabsent` only on the `name` slot (for a fixed name and a default name). Pair: `pairs/12_values/`.
+
+**Why it is important.** NWB core uses the two. For example, the attribute `conversion` of `TimeSeries.data` has `default_value: 1.0`.
 
 | HDMFSL | Proposed LinkML | Example |
 |---|---|---|
@@ -539,52 +591,58 @@ Questions for the team:
 
 Problems to solve:
 
-- `ifabsent` is text with the form `<type>(<value>)`. The reader must parse it, and the writer must make it for each dtype. The pair uses `float(1.0)` and `float(0.0)`, and `linkml-lint` accepts them.
-- LinkML has no `equals_*` field for a bool value or for an array value. HDMFSL accepts a `value` that is a list. A possible form is an annotation, for example `value: [1, 2, 3]`.
+- `ifabsent` is text with the form `<type>(<value>)`. The reader must read this text, and the writer must make it for each dtype. `linkml-lint` accepts `float(1.0)` and `float(0.0)` in the pair.
+- LinkML has no `equals_*` field for a bool or for a list. HDMFSL accepts a list as a `value`. A possible form is an annotation, for example `value: [1, 2, 3]`.
+
+**Recommended:** `equals_string`, `equals_number`, and `ifabsent`, with an annotation for a bool or a list `value`. It uses LinkML features where they exist.
 
 ### 12. `dtype` and `shape` of a dataset type
 
-**Now:** no mapping. A class has no `range` or `array`. Thus, the reader cannot read a dataset type with its own `dtype`, `dims`, or `shape`. Pair: `tests/unit/linkml_tests/pairs/13_dataset_type_dtype/`.
+**Files:** [`pairs/13_dataset_type_dtype/`](../tests/unit/linkml_tests/pairs/13_dataset_type_dtype/), [`reader.py`](../src/hdmf/spec/linkml/reader.py) (`_CLASS_FIELDS`)
 
-**Why it is important.** Many types in `hdmf-common` have a dtype: for example `ElementIdentifiers` (`dtype: int`, `shape: [null]`) and `VectorIndex`. NWB core has more.
+**Now:** no mapping. A class has no `range` and no `array`. Thus, the reader cannot read the `dtype`, `dims`, or `shape` of a dataset type. Pair: `pairs/13_dataset_type_dtype/`.
 
-**Proposal.** A slot named `value` with the annotation `spec_type: value`. Its `range` is the HDMFSL dtype, and its `array` is the HDMFSL `dims` and `shape`. nwb-linkml uses a `value` slot also. A child type gets the slot from `is_a`. Thus, `SortedIdentifiers` in the pair gets the dtype and the shape of `Identifiers`, as in HDMF.
+**Why it is important.** Many types in `hdmf-common` have a dtype, for example `ElementIdentifiers` (`dtype: int`, `shape: [null]`) and `VectorIndex`. NWB core has more.
+
+**Proposal.** A slot named `value`, with the annotation `spec_type: value`. Its `range` is the HDMFSL dtype. Its `array` is the HDMFSL `dims` and `shape`. nwb-linkml also uses a `value` slot. A child type gets the slot from `is_a`. Thus, `SortedIdentifiers` in the pair gets the dtype and the shape of `Identifiers`, as in HDMF.
 
 Questions for the team:
 
-- **The slot name.** `value` is also the name of the HDMFSL key for a fixed value (question 11). The two are different things. A different name, for example `data`, can be the same as an HDMF attribute or dataset name.
+- **The slot name.** `value` is also the HDMFSL key for a fixed value (question 11), which is a different thing. A different name, for example `data`, can be the same as an HDMF attribute name or dataset name.
 - **"No shape".** `Label` in the pair has a dtype and no shape. Question 3 also applies here.
 - **A child type that changes the dtype or the shape** (for example, a more specific dtype). This needs `slot_usage` on `value`. It is part of "Inheritance roll-down" in "Out of scope".
+
+**Recommended:** A `value` slot with `spec_type: value`. Child types get it from `is_a`, and nwb-linkml uses the same slot.
 
 ---
 
 ## Comparison with nwb-linkml
 
-[nwb-linkml](https://github.com/p2p-ld/nwb-linkml) translates NWB and HDMF schemas to LinkML one way, to generate its own Pydantic models, so it can drop details these conventions must keep. It is GPLv3 (ideas only, no code) and was last updated on 2024-10-02. Compared here using its generated [`hdmf-common.base.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_models/src/nwb_models/schema/linkml/hdmf_common/v1_8_0/hdmf-common.base.yaml) and [`hdmf-common.sparse.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_models/src/nwb_models/schema/linkml/hdmf_common/v1_8_0/hdmf-common.sparse.yaml) (hdmf-common 1.8.0, commit `77a8529`).
+[nwb-linkml](https://github.com/p2p-ld/nwb-linkml) changes NWB and HDMF schemas into LinkML in one direction only, to make its Pydantic models. Thus, it can remove details that these conventions must keep. Its license is GPLv3: we use its ideas only, not its code. Its last change was on 2024-10-02. The comparison uses its generated [`hdmf-common.base.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_models/src/nwb_models/schema/linkml/hdmf_common/v1_8_0/hdmf-common.base.yaml) and [`hdmf-common.sparse.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_models/src/nwb_models/schema/linkml/hdmf_common/v1_8_0/hdmf-common.sparse.yaml) (hdmf-common 1.8.0, commit `77a8529`).
 
 | Topic | nwb-linkml | This PR | Bears on |
 |---|---|---|---|
 | Group or dataset | Not recorded | `spec_type` annotation | |
 | `name` slot | `identifier: true` | `identifier: true` | A |
-| `SimpleMultiContainer` children | One `value` slot, `any_of` ranges, stored as a dictionary; the `Data` children are dropped | One slot per include, stored as a list | B |
-| 1-D arrays (`CSRMatrix.shape`) | Plain `multivalued` list; length and label lost | `array` with `alias` and `exact_cardinality` | |
-| Dimension names | snake_case (`number_of_rows_in_the_matrix_1`) | Verbatim | 5 |
-| dtypes | One type per spelling, no integer size limits, `utf-8` renamed `utf_8` | One type per spelling, with size limits | |
+| `SimpleMultiContainer` children | One `value` slot with `any_of` ranges, as a dictionary; the `Data` children are lost | One slot for each include, as a list | B |
+| 1-D arrays (`CSRMatrix.shape`) | A `multivalued` list; the length and the label are lost | `array` with `alias` and `exact_cardinality` | |
+| Dimension names | snake_case (`number_of_rows_in_the_matrix_1`) | As written | 5 |
+| dtypes | One type for each spelling, no integer size limits, `utf-8` changed to `utf_8` | One type for each spelling, with size limits | |
 | A dataset type's own data | `value` slot | Proposed: `value` slot | 12 |
 | Schema ids | Bare names (`hdmf-common.base`) | URIs | 1 |
 | dtype schema | Copied into each namespace, all with `id: nwb.language` | One shared file | 2 |
 | Per-file schema names | `hdmf-common.base` | `base` | |
 
-**Per-file schema names.** The namespace prefix is not needed for loading: nwb-linkml keeps each namespace in its own folder and imports across namespaces by relative path, and `SchemaView` tracks schemas by import path. It does keep nwb-linkml's bare-name ids unique, which this PR's URI ids already are, and it gives unique generated module names. Worth revisiting if several namespaces are written into one folder or code is generated from these schemas.
+**File schema names.** The schemas load without the namespace name in the file schema name. nwb-linkml keeps each namespace in its own folder and uses relative paths for imports between namespaces. `SchemaView` finds a schema by its import path. In nwb-linkml, the namespace name keeps the schema ids unique. Our ids are URIs, which are already unique. The namespace name also gives unique names to generated modules. Examine this again if we put more than one namespace in one folder, or if we generate code from the schemas.
 
-**Ideas worth considering:**
+**Ideas to consider:**
 
-1. A `value` slot for a dataset type's own `dtype` and `shape` (needed for `VectorData`).
-2. One small mapping rule per HDMFSL case (scalar, array, with or without attributes, …), each testable on its own.
-3. An `is_namespace` annotation instead of the "every import except two" rule.
-4. HDMFSL modelled in LinkML, as nwb-linkml does in [`nwb_schema_language.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_schema_language/src/nwb_schema_language/schema/nwb_schema_language.yaml): could validate HDMFSL files and help the planned move off `Spec`.
+1. A `value` slot for the `dtype` and `shape` of a dataset type (necessary for `VectorData`). Proposed in question 12.
+2. One small mapping rule for each HDMFSL case (scalar, array, with or without attributes, …). We can test each rule separately. The pairs do this.
+3. An `is_namespace` annotation, not the rule "all the imports except two".
+4. HDMFSL as a LinkML schema, as nwb-linkml does in [`nwb_schema_language.yaml`](https://github.com/p2p-ld/nwb-linkml/blob/77a852913c0ae036ca7285a3e5e5dc04fa3e8954/nwb_schema_language/src/nwb_schema_language/schema/nwb_schema_language.yaml). It can validate HDMFSL files and help the planned change from `Spec`.
 
-Not worth adopting, since each breaks the exact `Spec` round trip: snake_case dimension names, 1-D arrays as lists, renamed dtype spellings, and schema-specific patches.
+Do not use these, because each one breaks the `Spec` round trip: snake_case dimension names, 1-D arrays as lists, changed dtype spellings, and changes for one schema only.
 
 ---
 
@@ -592,6 +650,6 @@ Not worth adopting, since each breaks the exact `Spec` round trip: snake_case di
 
 - LinkML: [tutorial](https://linkml.io/linkml/intro/tutorial.html), [slots](https://linkml.io/linkml/schemas/slots.html), [inlining](https://linkml.io/linkml/schemas/inlining.html), [arrays](https://linkml.io/linkml/schemas/arrays.html), [imports](https://linkml.io/linkml/schemas/imports.html), [URIs and mappings](https://linkml.io/linkml/schemas/uris-and-mappings.html), [annotations](https://linkml.io/linkml/schemas/annotations.html), [SchemaView](https://linkml.io/linkml/developers/schemaview.html)
 - HDMFSL: [schema language description](https://hdmf-schema-language.readthedocs.io/en/latest/description.html)
-- Prior art: [nwb-linkml](https://github.com/p2p-ld/nwb-linkml) ([docs](https://nwb-linkml.readthedocs.io/en/latest/)), for ideas only: it is GPLv3 and HDMF is BSD
+- Related work: [nwb-linkml](https://github.com/p2p-ld/nwb-linkml) ([docs](https://nwb-linkml.readthedocs.io/en/latest/)), for ideas only: its license is GPLv3, and the HDMF license is BSD
 - Epic #1486, issue #1487
 

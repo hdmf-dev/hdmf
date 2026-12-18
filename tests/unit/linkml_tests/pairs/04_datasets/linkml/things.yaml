@@ -42,6 +42,7 @@ classes:
             - alias: rows
             - alias: columns
               exact_cardinality: 3
+        # Not necessary needed, a decision because an array is always a spec_type: dataset
         annotations:
           spec_type: dataset
       unnamed_dims:
@@ -58,7 +59,7 @@ classes:
         description: A dataset with one dimension or two dimensions.
         range: float
         required: true
-        # LinkML generators ignore an array in any_of (open question).
+        # LinkML generators ignore an array in any_of (question 4).
         any_of:
           - array:
               dimensions:

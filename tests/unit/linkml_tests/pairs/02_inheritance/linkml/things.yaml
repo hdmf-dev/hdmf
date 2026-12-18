@@ -6,7 +6,7 @@ prefixes:
   linkml: https://w3id.org/linkml/
 
 # The pair loads without this import, because namespace.yaml imports linkml:types.
-# But linkml-lint on this file alone fails: "range 'string' is not defined".
+# But without it, linkml-lint on this file gives the error "range 'string' is not defined".
 imports:
   - linkml:types
 

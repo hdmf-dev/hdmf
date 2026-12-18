@@ -26,8 +26,7 @@ This is correct. A type with no parent type is a root type. HDMF gives it the Py
 
 ## Variant `linkml-key/`
 
-The `name` slot uses `key: true`, not `identifier: true` (decision A in
-`docs/linkml_mapping_decisions.md`). `identifier` means "unique in all the data". `key` means
+The `name` slot uses `key: true`, not `identifier: true` ([decision A](../../../../../docs/linkml_mapping_decisions.md#a-identifier-true-or-key-true-for-the-name-slot)). `identifier` means "unique in all the data". `key` means
 "unique in its container", which is the HDMF rule. `linkml-validate` does not check uniqueness for
 either form. Thus, the difference is only in the meaning.
 
@@ -36,3 +35,13 @@ either form. Thus, the difference is only in the meaning.
 - If two file schemas define a class with the same name, LinkML keeps one of them and gives no
   error.
 - Dependencies between namespaces (HDMFSL `namespace:` in the `schema` list) have no convention yet.
+
+## Related decisions and questions
+
+In `docs/linkml_mapping_decisions.md`:
+
+- [Decision A](../../../../../docs/linkml_mapping_decisions.md#a-identifier-true-or-key-true-for-the-name-slot): `identifier` or `key` for the `name` slot (variant `linkml-key/`).
+- [Question 1](../../../../../docs/linkml_mapping_decisions.md#1-permanent-schema-uris): the schema `id` URIs.
+- [Question 2](../../../../../docs/linkml_mapping_decisions.md#2-the-location-of-hdmf-linkml-types): where the `hdmf-linkml-types` import comes from.
+- [Question 6](../../../../../docs/linkml_mapping_decisions.md#6-the-reserved-name-slot): an HDMF attribute named `name`.
+- [Question 8](../../../../../docs/linkml_mapping_decisions.md#8-prefixes-and-default_prefix-keep-or-remove): the fields `prefixes` and `default_prefix` that you can remove.

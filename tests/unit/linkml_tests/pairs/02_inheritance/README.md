@@ -12,22 +12,20 @@ prefixes:
   linkml: https://w3id.org/linkml/
 ```
 
-- **The `linkml` prefix is necessary.** The import `linkml:types` uses it. The generators that use
-  the older LinkML loader (`gen-python`, `gen-yaml`, `gen-jsonld-context`, `gen-rdf`, and others)
-  fail without it: `Unknown CURIE prefix: linkml`. `SchemaView`, the reader, and `linkml-lint` do
-  not need it.
-- **The schema prefix and `default_prefix` are not necessary.** Without them, LinkML makes the same
-  URIs from `id`. Only the generated RDF, OWL, and JSON-LD change: they show full URIs.
-
-Refer to open question 8 in `docs/linkml_mapping_decisions.md`.
+- **The `linkml` prefix is necessary** for the import `linkml:types`. Without it, the generators
+  that use the older LinkML loader fail (for example `gen-python` and `gen-yaml`).
+- **The schema prefix and `default_prefix` are not necessary.** LinkML makes the same URIs from
+  `id`. Only the generated RDF, OWL, and JSON-LD change: they show full URIs.
 
 ## The `imports` in `linkml/things.yaml`
 
-`things.yaml` imports `linkml:types`. The pair loads without this import, because
-`namespace.yaml` imports `linkml:types`. But without it, `linkml-lint` on `things.yaml` alone
-fails: `range 'string' is not defined`. Thus, each file schema imports the types that it uses.
+The pair loads without this import, because `namespace.yaml` imports `linkml:types`. But without
+it, `linkml-lint` on `things.yaml` gives the error `range 'string' is not defined`. Thus, each file
+schema imports the types that it uses.
 
-## `just verify 02_inheritance`
+## Related decisions and questions
 
-This loads `hdmf/` and `linkml/`, compares the HDMF spec JSON item by item, and shows `SAME` or
-`DIFF` for each item. Use `--json` to show the JSON.
+In `docs/linkml_mapping_decisions.md`:
+
+- [Question 8](../../../../../docs/linkml_mapping_decisions.md#8-prefixes-and-default_prefix-keep-or-remove): keep or remove `prefixes` and `default_prefix`.
+- [Question 2](../../../../../docs/linkml_mapping_decisions.md#2-the-location-of-hdmf-linkml-types): the relative import of `hdmf-linkml-types`.

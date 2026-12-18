@@ -1,5 +1,4 @@
-# PROPOSED form. The reader does not read it yet (refer to PROPOSED and to question 12 in
-# docs/linkml_mapping_decisions.md).
+# PROPOSED. The reader does not read this form yet (question 12 in docs/linkml_mapping_decisions.md).
 
 id: https://w3id.org/hdmf/test/pairs/dataset-type-dtype/things
 name: things

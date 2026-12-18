@@ -1,19 +1,21 @@
-"""Load each HDMFSL/LinkML pair in ``pairs/`` and check that both give the same HDMF specs.
+"""Load each HDMFSL and LinkML pair in ``pairs/``, and make sure that they give the same HDMF specs.
 
-Each directory in ``pairs/`` covers one feature. Its ``hdmf/`` folder holds the HDMFSL definition
-and its ``linkml/`` folder the equivalent LinkML definition. A folder named ``linkml-<variant>/``
-holds another way of writing the LinkML that is under discussion, such as ``linkml-key/`` for the
-name slot as a key instead of an identifier. Every LinkML folder must give the same specs as the
-HDMFSL folder, compared as JSON. Each LinkML folder imports ``hdmf-linkml-types`` with a relative
-path, so the folder loads without an import map. See ``pairs/README.md``.
+Each directory in ``pairs/`` shows one feature. ``hdmf/`` has the HDMFSL form. ``linkml/`` has the
+equivalent LinkML form. ``linkml-<variant>/`` has a different LinkML form for a team decision. Each
+LinkML folder must give the same specs as ``hdmf/``, compared as JSON.
 
-A LinkML folder that has a ``PROPOSED`` file shows a proposed form that the reader does not read
-yet. Its comparison is an expected failure: the reader must raise ``UnsupportedLinkMLError``. When
-the reader supports the form, the test fails until you remove the ``PROPOSED`` file.
+The test also compares the LinkML fixtures in ``fixtures/`` with ``base.yaml`` and ``sparse.yaml``
+of the hdmf-common schema in HDMF, as the case ``fixtures``.
+
+A LinkML folder with a ``PROPOSED`` file has a proposed form that the reader does not read yet. The
+test expects ``UnsupportedLinkMLError``. When the reader reads the form, the test fails until you
+remove the ``PROPOSED`` file. Refer to ``pairs/README.md``.
 """
 
 import json
 import os
+
+import hdmf.common
 
 import pytest
 
@@ -33,12 +35,17 @@ pytestmark = pytest.mark.skipif(not REQUIREMENTS_INSTALLED, reason="optional Lin
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PAIRS_DIR = os.path.join(HERE, "pairs")
+FIXTURES_DIR = os.path.join(HERE, "fixtures")
+# The HDMFSL schema files of hdmf-common in HDMF. fixtures/hdmfsl/namespace.yaml lists two of them.
+HDMF_COMMON_DIR = os.path.join(os.path.dirname(hdmf.common.__file__), "hdmf-common-schema", "common")
+# The name of the case that compares the LinkML fixtures with the hdmf-common schema.
+FIXTURES = "fixtures"
 PROPOSED_FILE = "PROPOSED"
 
 
 def linkml_folders():
-    """Return (pair, LinkML folder) for each LinkML definition in pairs/."""
-    ret = []
+    """Return (pair, LinkML folder) for the fixtures and for each LinkML definition in pairs/."""
+    ret = [(FIXTURES, "linkml")]
     for pair in sorted(os.listdir(PAIRS_DIR)):
         path = os.path.join(PAIRS_DIR, pair)
         if os.path.isdir(path):
@@ -46,9 +53,29 @@ def linkml_folders():
     return ret
 
 
+def linkml_folder(pair, variant):
+    """Return the path of a LinkML folder."""
+    return FIXTURES_DIR if pair == FIXTURES else os.path.join(PAIRS_DIR, pair, variant)
+
+
+def hdmfsl_folder(pair):
+    """Return (the folder of the HDMFSL namespace, the folder of its schema files)."""
+    if pair == FIXTURES:
+        return os.path.join(FIXTURES_DIR, "hdmfsl"), HDMF_COMMON_DIR
+    folder = os.path.join(PAIRS_DIR, pair, "hdmf")
+    return folder, folder
+
+
+def folder_labels(pair, variant):
+    """Return the names of the HDMFSL folder and the LinkML folder, for messages."""
+    if pair == FIXTURES:
+        return "fixtures/hdmfsl/ (sources in hdmf-common-schema/common/)", "fixtures/"
+    return "hdmf/", "%s/" % variant
+
+
 def proposal(pair, variant):
-    """Return the text of the PROPOSED file of a LinkML folder, or None if the folder has no such file."""
-    path = os.path.join(PAIRS_DIR, pair, variant, PROPOSED_FILE)
+    """Return the text of the PROPOSED file of a LinkML folder, or None if there is no PROPOSED file."""
+    path = os.path.join(linkml_folder(pair, variant), PROPOSED_FILE)
     if not os.path.isfile(path):
         return None
     with open(path) as f:
@@ -68,11 +95,11 @@ def comparison_params():
 
 
 def load(folder, reader):
-    """Load the namespace in a pair folder and return it as JSON-ready data.
+    """Load the namespace in a pair folder. Return it as data that can change into JSON.
 
-    The data holds the namespace, each source file's specs as written, and each type's spec with
-    inheritance resolved. A spec's class (group or dataset) is not part of its JSON, so the
-    resolved specs are listed under the class name.
+    The data has the namespace, the specs of each source file as written, and the spec of each type
+    after HDMF resolves the parent types. The JSON of a spec does not show its class (group or
+    dataset). Thus, each resolved spec is under its class name.
     """
     catalog = NamespaceCatalog()
     (name,) = catalog.load_namespaces(os.path.join(folder, "namespace.yaml"), reader=reader)
@@ -91,10 +118,10 @@ def to_json(data):
 
 
 def load_pair(pair, variant):
-    """Load the HDMFSL folder and one LinkML folder of a pair. Return the two JSON-ready results."""
-    hdmf_folder = os.path.join(PAIRS_DIR, pair, "hdmf")
-    hdmfsl = load(hdmf_folder, YAMLSpecReader(indir=hdmf_folder))
-    linkml = load(os.path.join(PAIRS_DIR, pair, variant), LinkMLSpecReader())
+    """Load the HDMFSL folder and one LinkML folder of a pair. Return the data of the two folders."""
+    namespace_folder, source_folder = hdmfsl_folder(pair)
+    hdmfsl = load(namespace_folder, YAMLSpecReader(indir=source_folder))
+    linkml = load(linkml_folder(pair, variant), LinkMLSpecReader())
     return hdmfsl, linkml
 
 
@@ -121,11 +148,11 @@ def test_linkml_equals_hdmfsl(pair, variant):
 
 
 def check_linkml_schema(folder):
-    """Load the LinkML folder with SchemaView, as LinkML itself reads it. Return the classes.
+    """Load the LinkML folder with SchemaView, as LinkML reads it. Return the schema name and classes.
 
-    SchemaView reads each import and each parent class when it resolves the slots of a class.
-    Thus, this finds an import or a parent class that is not correct. SchemaView does not check
-    a slot range, so this makes sure that each range is a known class, type or enum.
+    SchemaView reads each import and each parent class. Thus, this finds an incorrect import or
+    parent class. SchemaView does not examine a slot range. Thus, this function makes sure that
+    each range is a known class, type, or enum.
     """
     view = SchemaView(os.path.join(folder, "namespace.yaml"))
     classes = list(view.all_classes())
@@ -140,7 +167,7 @@ def check_linkml_schema(folder):
 @pytest.mark.parametrize("pair, variant", linkml_folders())
 def test_linkml_schema_loads(pair, variant):
     """LinkML itself can read the LinkML folder, not only LinkMLSpecReader."""
-    check_linkml_schema(os.path.join(PAIRS_DIR, pair, variant))
+    check_linkml_schema(linkml_folder(pair, variant))
 
 
 def test_every_pair_is_complete():

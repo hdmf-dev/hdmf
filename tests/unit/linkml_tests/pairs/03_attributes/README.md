@@ -12,10 +12,17 @@ Each HDMFSL attribute is a LinkML slot with the annotation `spec_type: attribute
 
 ## Known limits
 
-- **Only a dataset type can have attributes.** `Measurement` is a dataset type with attributes. A
-  named dataset in a group becomes a slot, and a LinkML slot cannot have its own attributes. The
-  mapping doc puts this case ("scalar-with-attributes") in "Out of scope". Refer to the proposal in
+- **Only a dataset type can have attributes**, for example `Measurement`. A named dataset in a
+  group is a slot, and a LinkML slot cannot have attributes. Refer to the proposal in
   `10_dataset_attributes`.
-- **A dataset type has no `dtype` or `shape`.** The reader has no mapping for a `dtype` or a
-  `shape` on a class. Only a dataset in a group can have them (refer to `04_datasets`). Refer to the
+- **A dataset type has no `dtype` or `shape`.** A class has no `range` or `array`. Refer to the
   proposal in `13_dataset_type_dtype`.
+
+## Related decisions and questions
+
+In `docs/linkml_mapping_decisions.md`:
+
+- [Question 5](../../../../../docs/linkml_mapping_decisions.md#5-dimension-labels-as-written): the dimension labels in `alias` and `description`.
+- [Question 7](../../../../../docs/linkml_mapping_decisions.md#7-annotation-tag-names): the name of the `spec_type` annotation.
+- [Question 9](../../../../../docs/linkml_mapping_decisions.md#9-a-named-dataset-with-attributes): attributes on a named dataset (`10_dataset_attributes`).
+- [Question 12](../../../../../docs/linkml_mapping_decisions.md#12-dtype-and-shape-of-a-dataset-type): the `dtype` and `shape` of a dataset type (`13_dataset_type_dtype`).

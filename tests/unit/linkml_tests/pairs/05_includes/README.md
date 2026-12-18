@@ -14,8 +14,14 @@ slot name.
 ## Variant `linkml-inlined/`
 
 The only change: each include slot uses `inlined: true`, not `inlined_as_list: true`
-(decision B in `docs/linkml_mapping_decisions.md`).
+([decision B](../../../../../docs/linkml_mapping_decisions.md#b-typed-children-as-a-list-inlined_as_list-or-a-dictionary-inlined)).
 
-- **Effect on LinkML data:** for a multivalued slot, the children are a dictionary with the name as key, not a list. A
-  dictionary is like the HDMF form, where a group keeps its children by name.
-- **Effect on HDMF:** none. The reader makes the same HDMF specs from the two forms.
+- **LinkML data:** for a multivalued slot, the children are a dictionary by name, not a list. This
+  is like an HDMF group, which keeps its children by name.
+- **HDMF:** no change. The reader makes the same specs from the two forms.
+
+## Related decisions and questions
+
+In `docs/linkml_mapping_decisions.md`:
+
+- [Decision B](../../../../../docs/linkml_mapping_decisions.md#b-typed-children-as-a-list-inlined_as_list-or-a-dictionary-inlined): a list or a dictionary for the children (variant `linkml-inlined/`).
