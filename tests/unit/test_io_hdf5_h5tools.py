@@ -1274,13 +1274,14 @@ class TestHERDIO(TestCase):
 
         self.child_tsv(herd=er)
 
-        df = er.entities.to_dataframe()
-        df.loc[0, 'keys_idx'] = 10  # Change key_ix 0 to 10
-        df.to_csv('./entities.tsv', sep='\t', index=False)
+        df = er.entity_keys.to_dataframe()
+        df.at[0, ('keys_idx')] = 10  # Change key_ix 0 to 10
+        df.to_csv('./entity_keys.tsv', sep='\t', index=False)
 
         self.zip_child(zip_file='HERD.zip')
         with HDF5IO(self.path, manager=self.manager, mode='r', herd_path='./HERD.zip') as io:
-            with self.assertWarns(Warning):
+            msg = "Check HERD separately for alterations. HERD not added."
+            with self.assertWarnsWith(UserWarning, msg):
                 io.read()
 
         self.remove_er_files()
