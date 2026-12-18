@@ -1416,11 +1416,16 @@ class DynamicTable(Container):
             else:
                 desc = col.description
             col_access_code = f"{access_code}['{name}']" if access_code else f"['{name}']"
+            if isinstance(col, VectorIndex):
+                col_data_html = col.get_target_data()._generate_data_field_html(inner_level + 1, col_access_code)
+            else:
+                col_data_html = col._generate_data_field_html(inner_level + 1, col_access_code)
             col_desc_inner += (
                 f'<details><summary style="display: list-item; margin-left: {inner_level * 20}px;" '
                 f'class="container-fields field-key" title="{col_access_code}"><b>{name}</b></summary>'
                 f'<div style="margin-left: {(inner_level + 1) * 20}px;" class="container-fields">'
-                f'<span class="field-value">{desc}</span></div></details>'
+                f'<span class="field-value">{desc}</span></div>'
+                f'{col_data_html}</details>'
             )
 
         out += (
