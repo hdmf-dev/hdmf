@@ -1151,3 +1151,40 @@ Args:
     arg1 (:py:class:`~int` or :py:class:`~numpy.ndarray` or ``Dummy1`` or :py:class:`~tests.unit.utils_test.test_docval.TestStringType.Dummy2`): doc
 """  # noqa: E501
         assert myfunc.__doc__ == expected
+
+
+class TestDocvalDefaultInDocstring(TestCase):
+
+    def test_default_values_in_docstring(self):
+        """Default values of docval arguments are listed in the generated docstring."""
+        @docval({'name': 'arg1', 'type': int, 'doc': 'a positional arg'},
+                {'name': 'kwarg1', 'type': str, 'doc': 'a keyword arg', 'default': 'abc'},
+                {'name': 'kwarg2', 'type': int, 'doc': 'another keyword arg.', 'default': 3},
+                {'name': 'kwarg3', 'type': list, 'doc': 'a list', 'default': list()},
+                {'name': 'kwarg4', 'type': str, 'doc': 'optional', 'default': None},
+                is_method=False)
+        def myfunc(**kwargs):
+            pass
+
+        expected = """myfunc(arg1, kwarg1='abc', kwarg2=3, kwarg3=[], kwarg4=None)
+
+
+
+Args:
+    arg1 (:py:class:`~int`): a positional arg
+    kwarg1 (:py:class:`~str`): a keyword arg. Defaults to ``'abc'``.
+    kwarg2 (:py:class:`~int`): another keyword arg. Defaults to ``3``.
+    kwarg3 (:py:class:`~list`): a list. Defaults to ``[]``.
+    kwarg4 (:py:class:`~str`): optional. Defaults to ``None``.
+"""
+        self.assertEqual(myfunc.__doc__, expected)
+
+    def test_default_not_repeated_when_doc_states_it(self):
+        """A default is not added when the argument description already states the default."""
+        @docval({'name': 'kwarg1', 'type': int, 'doc': 'a keyword arg. Defaults to 5.', 'default': 5},
+                is_method=False)
+        def myfunc(**kwargs):
+            pass
+
+        self.assertEqual(myfunc.__doc__.count('efault'), 1)
+        self.assertIn('kwarg1 (:py:class:`~int`): a keyword arg. Defaults to 5.', myfunc.__doc__)

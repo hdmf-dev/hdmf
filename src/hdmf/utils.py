@@ -669,6 +669,17 @@ def __sig_arg(argval):
         return argval['name']
 
 
+def __default_str(default):
+    """Return a readable representation of a docval default value for use in docstrings."""
+    if default is list or default is dict or default is tuple or default is set:
+        # e.g., 'default': list, which is called to build the default value
+        return default.__name__ + '()'
+    try:
+        return repr(default)
+    except Exception:
+        return str(default)
+
+
 def __builddoc(func, validator, docstring_fmt, arg_fmt, ret_fmt=None, returns=None, rtype=None):
     '''Generate a Spinxy docstring'''
 
@@ -694,6 +705,19 @@ def __builddoc(func, validator, docstring_fmt, arg_fmt, ret_fmt=None, returns=No
         fmt = dict()
         fmt['name'] = arg.get('name')
         fmt['doc'] = arg.get('doc')
+        if 'default' in arg:
+            doc = fmt['doc'] or ''
+            if isinstance(doc, (tuple, list)):
+                doc = ' '.join(doc)
+            doc = doc.rstrip()
+            if 'default' in doc.lower():
+                # the description already states the default
+                fmt['doc'] = doc
+            else:
+                if doc and doc[-1] not in '.!?':
+                    doc += '.'
+                default_doc = 'Defaults to ``%s``.' % __default_str(arg['default'])
+                fmt['doc'] = '%s %s' % (doc, default_doc) if doc else default_doc
         fmt['type'] = type_to_str(arg['type'])
         return arg_fmt.format(**fmt)
 
