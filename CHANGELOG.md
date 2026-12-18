@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed `DynamicTable.from_dataframe` raising `IndexError` when the `DataFrame` has columns but no rows. @ARYAMANN7279 [#1636](https://github.com/hdmf-dev/hdmf/pull/1636)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
