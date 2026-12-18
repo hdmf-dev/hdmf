@@ -1,7 +1,8 @@
 """Tests for casting scalar numeric attributes to their spec dtype on read and on write.
 
 h5py returns numeric attributes as numpy scalars, but backends that store attributes as JSON, such as Zarr,
-return Python scalars. On read, a Python int, float, or bool is cast to the numpy type of the spec dtype.
+return Python scalars. On read, a Python int or bool is cast to the numpy type of the spec dtype, and a Python float
+for a float spec is cast to float64, the type that a float attribute is written as and read back as from HDF5.
 """
 
 import math
@@ -56,10 +57,24 @@ class TestScalarAttributeDtype(TestCase):
         self.assertTypedEqual(container.a_int32, np.int32(3))
         self.assertTypedEqual(container.a_uint8, np.uint8(255))
 
-    def test_read_python_float_as_spec_dtype(self):
+    def test_read_python_float_as_float64(self):
+        """A Python float is read as float64 for any float spec, as a float attribute is written and read from HDF5."""
         container = self._read(a_float32=0.5, a_float64=0.1)
-        self.assertTypedEqual(container.a_float32, np.float32(0.5))
+        self.assertTypedEqual(container.a_float32, np.float64(0.5))
         self.assertTypedEqual(container.a_float64, np.float64(0.1))
+
+    def test_read_python_float_type_does_not_depend_on_value(self):
+        """Whether or not float32 holds the value exactly, a float32 attribute reads as float64."""
+        for value in (30000.0, 0.195e-6):
+            with self.subTest(value=value):
+                container = self._read(a_float32=value)
+                self.assertTypedEqual(container.a_float32, np.float64(value))
+
+    def test_write_python_float_for_float32_as_float64(self):
+        """A Python float for a float32 attribute is written as float64, the type it is read back as."""
+        container = self.cls(name="params", a_float32=30000.0)
+        builder = BuildManager(self.type_map).build(container)
+        self.assertTypedEqual(builder.attributes["a_float32"], np.float64(30000.0))
 
     def test_read_python_bool(self):
         container = self._read(a_bool=True)
@@ -73,9 +88,8 @@ class TestScalarAttributeDtype(TestCase):
 
     def test_read_value_that_does_not_fit_unchanged(self):
         """A value that the spec dtype cannot hold exactly is returned unchanged."""
-        container = self._read(a_int32=2**40, a_float32=0.1)
+        container = self._read(a_int32=2**40)
         self.assertTypedEqual(container.a_int32, 2**40)
-        self.assertTypedEqual(container.a_float32, 0.1)
 
     def test_read_nan_unchanged(self):
         container = self._read(a_float64=float("nan"))

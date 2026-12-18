@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed a scalar float attribute read from a backend that returns a Python `float`, such as Zarr, being cast to `np.float32` for a `float32` spec when `float32` holds the value exactly, and left as a Python `float` otherwise (#1635). Such a value is now cast to `np.float64`, the type that it is written as and that HDF5 returns, so that arithmetic with it no longer runs in float32 for Zarr files only. @rehaanajani
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
