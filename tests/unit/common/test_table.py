@@ -971,6 +971,13 @@ class TestDynamicTable(TestCase):
                                                column_descriptions=coldesc)
         self.assertContainerEqual(expected, received, ignore_hdmf_attrs=True)
 
+    def test_from_dataframe_empty(self):
+        table = DynamicTable.from_dataframe(df=pd.DataFrame({'foo': []}), name='test')
+        self.assertEqual(table.colnames, ('foo',))
+        self.assertEqual(len(table), 0)
+        table.add_row(foo=1)
+        self.assertEqual(list(table['foo'].data), [1])
+
     def test_from_dataframe_dup_attr(self):
         """
         Test that when a DynamicTable is generated from a dataframe where one of the column names is an existing

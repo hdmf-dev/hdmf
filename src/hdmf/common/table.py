@@ -1507,7 +1507,7 @@ class DynamicTable(Container):
             else:
                 columns.append({'name': col_name,
                                 'description': column_descriptions.get(col_name, 'no description')})
-                if _is_collection(df[col_name].iloc[0]):
+                if len(df) > 0 and _is_collection(df[col_name].iloc[0]):
                     lengths = [_get_length(x) for x in df[col_name]]
                     if not lengths[1:] == lengths[:-1]:
                         columns[-1].update(index=True)
