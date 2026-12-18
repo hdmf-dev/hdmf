@@ -1,0 +1,14 @@
+groups:
+- data_type_def: Thing
+  data_type_inc: Container
+  doc: A group type. Its parent type is in base.yaml.
+  datasets:
+  - data_type_inc: Data
+    doc: Zero or more Data objects. The type Data is in base.yaml.
+    quantity: '*'
+  - data_type_inc: Values
+    doc: One Values object. The type Values is in this file.
+datasets:
+- data_type_def: Values
+  data_type_inc: Data
+  doc: A dataset type. Its parent type is in base.yaml.

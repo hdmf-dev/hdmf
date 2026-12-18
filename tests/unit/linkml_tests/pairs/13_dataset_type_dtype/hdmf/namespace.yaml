@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-dataset-type-dtype
+  doc: Dataset types that have a dtype and a shape.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

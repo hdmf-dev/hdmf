@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-dataset-attributes
+  doc: A named dataset in a group, with attributes.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

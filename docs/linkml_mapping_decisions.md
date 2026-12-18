@@ -5,7 +5,7 @@ This comment collects the choices in these conventions that the group should con
 There are two kinds of item:
 
 - **Decisions for the team** (A, B): both options work for the `Spec` round trip. The choice affects what LinkML data looks like and how other LinkML tools treat it.
-- **Open questions** (1–8): not decided yet. None of them changes the round trip for the test namespace, but each becomes harder to change once more schemas and code exist.
+- **Open questions** (1–12): not decided yet. Questions 1–8 do not change the round trip for the test namespace, but each becomes harder to change once more schemas and code exist. Questions 9–12 are HDMFSL features that have no mapping yet. Each one has a pair with a proposed LinkML form in `tests/unit/linkml_tests/pairs/`.
 
 The last section compares these conventions with [nwb-linkml](https://github.com/p2p-ld/nwb-linkml), which translates the same schemas to LinkML, and notes where it bears on the items above.
 
@@ -21,6 +21,10 @@ The last section compares these conventions with [nwb-linkml](https://github.com
 | 6 | The reserved `name` slot | Only on a collision | Converting extensions |
 | 7 | Annotation tag names (`spec_type`) | No | More annotations are added |
 | 8 | `prefixes` and `default_prefix`: keep or remove | No, but the `linkml` prefix affects some generators | Users run LinkML generators on the schemas |
+| 9 | A named dataset with attributes | Yes: no mapping yet | Reading NWB core (`TimeSeries.data`) |
+| 10 | A named group with no type | Yes: no mapping yet | Reading NWB core (`NWBFile`) |
+| 11 | Fixed values and default values (`value`, `default_value`) | Yes: no mapping yet | Reading NWB core |
+| 12 | `dtype` and `shape` of a dataset type | Yes: no mapping yet | Reading `hdmf-common` (`ElementIdentifiers`, `VectorData`) |
 
 ---
 
@@ -28,60 +32,222 @@ The last section compares these conventions with [nwb-linkml](https://github.com
 
 ### A. `identifier: true` or `key: true` for the `name` slot
 
-**Now:** `Data` and `Container` declare
+**The difference:** one word in the `name` slot. Pair: `tests/unit/linkml_tests/pairs/01_minimal/` (`linkml/` and `linkml-key/`).
+
+<table>
+<tr><th>HDMFSL</th><th>LinkML: <code>identifier</code> (current)</th><th>LinkML: <code>key</code></th></tr>
+<tr><td>
 
 ```yaml
-name:
-  identifier: true
-  range: string
-  required: true
+groups:
+- data_type_def: Container
+  doc: The root group type.
+  # No name field: each HDMF object
+  # has a name in the file.
 ```
 
-**The issue.** LinkML has two ways to mark the slot that names an object ([keys and identifiers](https://linkml.io/linkml/schemas/slots.html#keys-identifiers)):
+</td><td>
 
-- an [`identifier`](https://linkml.io/linkml-model/latest/docs/identifier/) is unique across **all** data;
-- a [`key`](https://linkml.io/linkml-model/latest/docs/key/) is unique only **within its container**.
+```yaml
+Container:
+  description: The root group type.
+  annotations:
+    spec_type: group
+  attributes:
+    name:
+      identifier: true
+      range: string
+      required: true
+```
 
-HDMF names behave like keys. For example, a `SimpleMultiContainer` can hold two `CSRMatrix` groups, and each one has a dataset named `data`:
+</td><td>
+
+```yaml
+Container:
+  description: The root group type.
+  annotations:
+    spec_type: group
+  attributes:
+    name:
+      key: true
+      range: string
+      required: true
+```
+
+</td></tr>
+</table>
+
+**What the word means.** Two objects in different groups can have the same name in HDMF:
+
+<table>
+<tr><th>HDMF file</th><th>LinkML data (the same for the two options)</th></tr>
+<tr><td>
 
 ```
 container/
-  matrix_a/  data, indices, indptr
-  matrix_b/  data, indices, indptr
+  matrix_a/
+    data
+  matrix_b/
+    data
 ```
 
-Under `identifier`, the two `data` objects claim the same global identity. This matters mainly when LinkML data is exported to RDF/JSON-LD, where an object's URI is built from its identifier, so the two would become one node.
+</td><td>
 
-The doc says "LinkML requires an identifier for objects that are inlined as dictionaries". The LinkML inlining docs say either works: inlining as a dictionary "is only possible if the range of the slot is a class that has a singular key (either a key slot or an identifier slot)" ([inlining as a dictionary](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-dictionary)).
+```yaml
+name: container
+children:
+  - name: matrix_a
+    data: {name: data}
+  - name: matrix_b
+    data: {name: data}
+```
+
+</td></tr>
+</table>
+
+- [`identifier`](https://linkml.io/linkml-model/latest/docs/identifier/): the name is unique in **all** the data. The two `data` objects are one object. In RDF and JSON-LD, they become one node.
+- [`key`](https://linkml.io/linkml-model/latest/docs/key/): the name is unique only **in its container**. This is the HDMF rule.
+
+`linkml-validate` does not check uniqueness for either option (checked). Both options permit a dictionary of children (B) ([inlining as a dictionary](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-dictionary)). The reader gives the same `Spec` for both.
 
 | Option | For | Against |
 |---|---|---|
-| `identifier: true` (current) | Same as [nwb-linkml](https://nwb-linkml.readthedocs.io/en/latest/api/nwb_linkml/adapters/dataset.html); most tooling expects identifiers | Claims global uniqueness that HDMF names don't have; objects with the same name merge in RDF output |
-| `key: true` | Matches HDMF semantics exactly; still allows dictionary inlining | Differs from nwb-linkml; less common in LinkML examples |
-
-The reader is unaffected either way: it recognizes the slot by name and flag and never builds an `AttributeSpec` from it. Switching is a one-word change in `base.yaml` plus the matching assertion in `test_fixtures.py`.
+| `identifier: true` (current) | Same as [nwb-linkml](https://nwb-linkml.readthedocs.io/en/latest/api/nwb_linkml/adapters/dataset.html); most tools expect an identifier | Says that names are unique in all the data, which is not true in HDMF; objects with the same name become one in RDF output |
+| `key: true` | The same rule as HDMF; permits a dictionary of children | Different from nwb-linkml; not frequent in LinkML examples |
 
 ### B. Typed children as a list (`inlined_as_list`) or a dictionary (`inlined`)
 
-**Now:** multivalued includes, such as `SimpleMultiContainer.data`, use `inlined_as_list: true`.
+**The difference:** one word on each include slot. The `Spec` is the same. Only the LinkML data changes. Pair: `tests/unit/linkml_tests/pairs/05_includes/` (`linkml/` and `linkml-inlined/`).
 
-**The issue.** This only changes the shape of LinkML *instance data*; the schema the reader sees, and so the `Spec`, is the same. The same `SimpleMultiContainer` in each form:
+**The schema.** A `Thing` has zero or more `Data` objects:
+
+<table>
+<tr><th>HDMFSL</th><th>LinkML: list (current)</th><th>LinkML: dictionary</th></tr>
+<tr><td>
 
 ```yaml
-# inlined_as_list: true (current)       # inlined: true
-data:                                     data:
-  - name: matrix_a                          matrix_a:
-    indices: [...]                            indices: [...]
-  - name: matrix_b                          matrix_b:
-    indices: [...]                            indices: [...]
+groups:
+- data_type_def: Thing
+  doc: A group type.
+  datasets:
+  - data_type_inc: Data
+    doc: Zero or more Data objects.
+    quantity: '*'
+datasets:
+- data_type_def: Data
+  doc: The root dataset type.
 ```
+
+</td><td>
+
+```yaml
+Thing:
+  description: A group type.
+  annotations:
+    spec_type: group
+  attributes:
+    name:
+      identifier: true
+      range: string
+      required: true
+    data:
+      description: Zero or more Data objects.
+      range: Data
+      multivalued: true
+      inlined_as_list: true
+      annotations:
+        spec_type: dataset
+Data:
+  description: The root dataset type.
+  annotations:
+    spec_type: dataset
+  attributes:
+    name:
+      identifier: true
+      range: string
+      required: true
+```
+
+</td><td>
+
+```yaml
+Thing:
+  description: A group type.
+  annotations:
+    spec_type: group
+  attributes:
+    name:
+      identifier: true
+      range: string
+      required: true
+    data:
+      description: Zero or more Data objects.
+      range: Data
+      multivalued: true
+      inlined: true
+      annotations:
+        spec_type: dataset
+Data:
+  description: The root dataset type.
+  annotations:
+    spec_type: dataset
+  attributes:
+    name:
+      identifier: true
+      range: string
+      required: true
+```
+
+</td></tr>
+</table>
+
+**The data.** One `Thing` with two `Data` objects:
+
+<table>
+<tr><th>HDMF file</th><th>LinkML data: list</th><th>LinkML data: dictionary</th></tr>
+<tr><td>
+
+```
+thing1/
+  data_a
+  data_b
+```
+
+</td><td>
+
+```yaml
+name: thing1
+data:
+  - name: data_a
+  - name: data_b
+```
+
+</td><td>
+
+```yaml
+name: thing1
+data:
+  data_a: {}
+  data_b: {}
+```
+
+</td></tr>
+</table>
+
+`linkml-validate` with the `05_includes` pair (checked):
+
+| Data | List schema | Dictionary schema |
+|---|---|---|
+| List | No issues | Error |
+| Dictionary | Error | No issues |
+| List with two children named `data_a` | **No issues** (HDMF does not permit this) | Cannot be written: a dictionary has one entry for each name |
 
 Docs: [inlining as a list](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-list), [inlining as a dictionary](https://linkml.io/linkml/schemas/inlining.html#inlining-as-a-dictionary).
 
 | Option | For | Against |
 |---|---|---|
-| List (current) | Simple; order is explicit; works with or without a key | Allows two children with the same name, which HDMF forbids; looking up by name needs a scan |
-| Dictionary | Mirrors an HDMF group (children keyed by name); duplicate names can't be expressed | Relies on the `name` slot being a key or identifier (A); dictionary order is less explicit in some serializations |
+| List (current) | Simple; the sequence is clear; works with or without a key | Permits two children with the same name, which HDMF does not permit; to find a child by name, a tool must read the list |
+| Dictionary | The same as an HDMF group (children by name); two children with the same name are not possible | The `name` slot must be a key or an identifier (A); some formats do not keep the sequence of a dictionary |
 
 ---
 
@@ -314,6 +480,82 @@ An undeclared CURIE does not cause an error. We added `exact_mappings: [nwb:Thin
 
 **To decide:** keep all the fields, or keep only the `linkml` prefix? If the team later uses CURIEs (question 7, mappings to NWB terms, or imports by URI), each schema must declare those prefixes.
 
+
+### 9. A named dataset with attributes
+
+**Now:** no mapping. A named dataset in a group is a slot, and a LinkML slot cannot have its own attributes. "Out of scope" in `linkml-mapping.rst` lists only the scalar form. Pair: `tests/unit/linkml_tests/pairs/10_dataset_attributes/`.
+
+**Why it is important.** This form is very frequent in NWB. For example, `TimeSeries.data` is a named dataset with the attributes `unit`, `conversion`, `resolution`, and `offset`.
+
+```yaml
+# HDMFSL                                  # Proposed LinkML
+groups:                                   Recording:
+- data_type_def: Recording                  attributes:
+  datasets:                                   data:
+  - name: data                                  range: Recording__data
+    dtype: float                                required: true
+    dims: [time]                                inlined: true
+    shape: [null]                               annotations: {spec_type: dataset}
+    attributes:                           Recording__data:
+    - name: unit                            annotations: {spec_type: dataset, nested: true}
+      dtype: text                           attributes:
+                                              value: {range: float, array: ..., annotations: {spec_type: value}}
+                                              unit: {range: text, required: true, annotations: {spec_type: attribute}}
+```
+
+**Proposal.** The slot has a *nested class* as its range. The nested class is not an HDMF type. It only describes one named child. It has:
+
+- The values of the dataset in a `value` slot (question 12).
+- The attributes as attribute slots, the same as on a type.
+- No `name` slot: the slot name in the parent class is the HDMF name.
+
+Questions for the team:
+
+| Question | Options |
+|---|---|
+| How does the reader know that a class is nested? | An annotation `nested: true` (proposed); the `__` in the name; a separate schema file for nested classes |
+| The name of a nested class | `<Parent>__<slot>`, as nwb-linkml does (`linkml-lint` gives the warning `standard_naming`); `<Parent><Slot>` in CamelCase (no warning, but it can be the same as the name of an HDMF type) |
+| Nested classes in a nested class (a named group in a named group) | Allowed, with the name `<Parent>__<slot>__<slot>` |
+
+### 10. A named group with no type
+
+**Now:** no mapping. The reader gives the error "Untyped groups are not supported". Pair: `tests/unit/linkml_tests/pairs/11_untyped_group/`.
+
+**Why it is important.** `NWBFile` has many groups of this kind, for example `general`, `stimulus`, and `processing`. Their children can be attributes, datasets, groups, and includes.
+
+**Proposal.** Use the same nested class as question 9, with `spec_type: group`. The slot uses `inlined: true`. The HDMFSL `quantity` of the group maps to `required` on the slot, the same as for other slots. Thus, questions 9 and 10 have one convention.
+
+### 11. Fixed values and default values
+
+**Now:** no mapping. The reader accepts `equals_string` and `ifabsent` only on the `name` slot, for a fixed name and a default name. Pair: `tests/unit/linkml_tests/pairs/12_values/`.
+
+**Why it is important.** NWB core uses both. For example, `TimeSeries.data` has the attribute `conversion` with `default_value: 1.0`.
+
+| HDMFSL | Proposed LinkML | Example |
+|---|---|---|
+| `value` (text) | `equals_string` | `equals_string: '1.0'` |
+| `value` (number) | `equals_number` | `equals_number: 3` |
+| `default_value` | `ifabsent` | `ifabsent: float(1.0)`, `ifabsent: string(abc)`, `ifabsent: int(3)` |
+
+Problems to solve:
+
+- `ifabsent` is text with the form `<type>(<value>)`. The reader must parse it, and the writer must make it for each dtype. The pair uses `float(1.0)` and `float(0.0)`, and `linkml-lint` accepts them.
+- LinkML has no `equals_*` field for a bool value or for an array value. HDMFSL accepts a `value` that is a list. A possible form is an annotation, for example `value: [1, 2, 3]`.
+
+### 12. `dtype` and `shape` of a dataset type
+
+**Now:** no mapping. A class has no `range` or `array`. Thus, the reader cannot read a dataset type with its own `dtype`, `dims`, or `shape`. Pair: `tests/unit/linkml_tests/pairs/13_dataset_type_dtype/`.
+
+**Why it is important.** Many types in `hdmf-common` have a dtype: for example `ElementIdentifiers` (`dtype: int`, `shape: [null]`) and `VectorIndex`. NWB core has more.
+
+**Proposal.** A slot named `value` with the annotation `spec_type: value`. Its `range` is the HDMFSL dtype, and its `array` is the HDMFSL `dims` and `shape`. nwb-linkml uses a `value` slot also. A child type gets the slot from `is_a`. Thus, `SortedIdentifiers` in the pair gets the dtype and the shape of `Identifiers`, as in HDMF.
+
+Questions for the team:
+
+- **The slot name.** `value` is also the name of the HDMFSL key for a fixed value (question 11). The two are different things. A different name, for example `data`, can be the same as an HDMF attribute or dataset name.
+- **"No shape".** `Label` in the pair has a dtype and no shape. Question 3 also applies here.
+- **A child type that changes the dtype or the shape** (for example, a more specific dtype). This needs `slot_usage` on `value`. It is part of "Inheritance roll-down" in "Out of scope".
+
 ---
 
 ## Comparison with nwb-linkml
@@ -328,7 +570,7 @@ An undeclared CURIE does not cause an error. We added `exact_mappings: [nwb:Thin
 | 1-D arrays (`CSRMatrix.shape`) | Plain `multivalued` list; length and label lost | `array` with `alias` and `exact_cardinality` | |
 | Dimension names | snake_case (`number_of_rows_in_the_matrix_1`) | Verbatim | 5 |
 | dtypes | One type per spelling, no integer size limits, `utf-8` renamed `utf_8` | One type per spelling, with size limits | |
-| A dataset type's own data | `value` slot | Not defined yet | |
+| A dataset type's own data | `value` slot | Proposed: `value` slot | 12 |
 | Schema ids | Bare names (`hdmf-common.base`) | URIs | 1 |
 | dtype schema | Copied into each namespace, all with `id: nwb.language` | One shared file | 2 |
 | Per-file schema names | `hdmf-common.base` | `base` | |

@@ -24,3 +24,14 @@ groups:
     - n
     shape:
     - null
+datasets:
+- data_type_def: Measurement
+  doc: A dataset type with attributes. HDMF permits attributes on groups and on datasets.
+  attributes:
+  - name: unit
+    dtype: text
+    doc: A required attribute of a dataset.
+  - name: resolution
+    dtype: float
+    doc: An optional attribute of a dataset.
+    required: false

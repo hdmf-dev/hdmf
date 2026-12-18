@@ -1,0 +1,13 @@
+id: https://w3id.org/hdmf/test/pairs/multi-file
+name: pair-multi-file
+description: A namespace with two schema files. The types in one file use the types in the other file.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  - base
+  - things

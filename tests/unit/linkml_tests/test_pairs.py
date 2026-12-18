@@ -6,6 +6,10 @@ holds another way of writing the LinkML that is under discussion, such as ``link
 name slot as a key instead of an identifier. Every LinkML folder must give the same specs as the
 HDMFSL folder, compared as JSON. Each LinkML folder imports ``hdmf-linkml-types`` with a relative
 path, so the folder loads without an import map. See ``pairs/README.md``.
+
+A LinkML folder that has a ``PROPOSED`` file shows a proposed form that the reader does not read
+yet. Its comparison is an expected failure: the reader must raise ``UnsupportedLinkMLError``. When
+the reader supports the form, the test fails until you remove the ``PROPOSED`` file.
 """
 
 import json
@@ -19,7 +23,7 @@ from hdmf.spec.namespace import YAMLSpecReader
 try:
     from linkml_runtime.utils.schemaview import SchemaView
 
-    from hdmf.spec.linkml import LinkMLSpecReader
+    from hdmf.spec.linkml import LinkMLSpecReader, UnsupportedLinkMLError
 
     REQUIREMENTS_INSTALLED = True
 except ImportError:
@@ -29,6 +33,7 @@ pytestmark = pytest.mark.skipif(not REQUIREMENTS_INSTALLED, reason="optional Lin
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PAIRS_DIR = os.path.join(HERE, "pairs")
+PROPOSED_FILE = "PROPOSED"
 
 
 def linkml_folders():
@@ -39,6 +44,27 @@ def linkml_folders():
         if os.path.isdir(path):
             ret += [(pair, d) for d in sorted(os.listdir(path)) if d == "linkml" or d.startswith("linkml-")]
     return ret
+
+
+def proposal(pair, variant):
+    """Return the text of the PROPOSED file of a LinkML folder, or None if the folder has no such file."""
+    path = os.path.join(PAIRS_DIR, pair, variant, PROPOSED_FILE)
+    if not os.path.isfile(path):
+        return None
+    with open(path) as f:
+        return f.read().strip()
+
+
+def comparison_params():
+    """Return a pytest param for each LinkML folder. A proposed folder is an expected failure."""
+    params = []
+    for pair, variant in linkml_folders():
+        reason = proposal(pair, variant)
+        marks = []
+        if reason is not None and REQUIREMENTS_INSTALLED:
+            marks = [pytest.mark.xfail(raises=UnsupportedLinkMLError, strict=True, reason=reason)]
+        params.append(pytest.param(pair, variant, marks=marks, id="%s-%s" % (pair, variant)))
+    return params
 
 
 def load(folder, reader):
@@ -86,7 +112,7 @@ def compared_items(hdmfsl, linkml):
     return items
 
 
-@pytest.mark.parametrize("pair, variant", linkml_folders())
+@pytest.mark.parametrize("pair, variant", comparison_params())
 def test_linkml_equals_hdmfsl(pair, variant):
     hdmfsl, linkml = load_pair(pair, variant)
     assert hdmfsl["resolved"], "the pair defines no types"

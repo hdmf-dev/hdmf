@@ -1,0 +1,14 @@
+datasets:
+- data_type_def: Identifiers
+  dtype: int
+  dims:
+  - num_elements
+  shape:
+  - null
+  doc: A dataset type with a dtype and a shape.
+- data_type_def: SortedIdentifiers
+  data_type_inc: Identifiers
+  doc: A child type. It gets the dtype and the shape from Identifiers.
+- data_type_def: Label
+  dtype: text
+  doc: A dataset type with a dtype and no shape.

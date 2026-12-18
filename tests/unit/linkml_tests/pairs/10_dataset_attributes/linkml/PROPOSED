@@ -1,0 +1,1 @@
+A named dataset with attributes needs a nested class. The reader does not support nested classes or the 'value' slot (questions 9 and 12).

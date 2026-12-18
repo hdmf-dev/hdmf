@@ -10,6 +10,9 @@
 # with the HDMF spec JSON of each linkml*/ folder, item by item, and prints the result of each item.
 # It uses the same comparison as test_pairs.py. To run the comparison as a pytest test:
 #   just test 01_minimal
+#
+# A linkml*/ folder with a PROPOSED file shows a proposed form that the reader does not read yet.
+# The recipe shows it as PROPOSED, and it fails only if the reader reads the form.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set positional-arguments
@@ -32,7 +35,8 @@ verify target *flags: _venv
 
     # test_pairs.py has the checks. The recipe uses them, so the recipe and the test do the same checks.
     sys.path.insert(0, os.path.dirname("{{justfile_directory()}}"))
-    from test_pairs import PAIRS_DIR, check_linkml_schema, compared_items, linkml_folders, load_pair
+    from hdmf.spec.linkml import UnsupportedLinkMLError
+    from test_pairs import PAIRS_DIR, check_linkml_schema, compared_items, linkml_folders, load_pair, proposal
 
     name = "{{target}}".rstrip("/")
     show_json = "--json" in "{{flags}}".split()
@@ -46,6 +50,19 @@ verify target *flags: _venv
         print(f"-- Load hdmf/ and {variant}/")
         schema, classes = check_linkml_schema(os.path.join(PAIRS_DIR, name, variant))
         print(f"✅ OK    {variant}/ (SchemaView): schema {schema}, classes {', '.join(classes)}")
+        proposed = proposal(name, variant)
+        if proposed is not None:
+            # A proposed form: the reader must not read it yet (refer to the PROPOSED file).
+            try:
+                load_pair(name, variant)
+            except UnsupportedLinkMLError as error:
+                print(f"📝 PROPOSED {variant}/: the reader does not read this form yet, as expected.")
+                print(f"         Reason: {proposed}")
+                print(f"         Reader error: {error}")
+                continue
+            failed.append(variant)
+            print(f"   FAIL  {variant}/: the reader reads this proposed form now. Remove {variant}/PROPOSED.")
+            continue
         hdmfsl, linkml = load_pair(name, variant)
         for label, data in (("hdmf/ (YAMLSpecReader)", hdmfsl), (f"{variant}/ (LinkMLSpecReader)", linkml)):
             print(f"✅ OK    {label}: namespace {data['namespace']['name']}, types {', '.join(data['resolved'])}")
@@ -103,7 +120,9 @@ all: _venv
         echo "   FAIL  ${#failed[@]} of $((passed + ${#failed[@]})) pairs are different: ${failed[*]}"
         exit 1
     fi
-    echo "🎉 PASS  all $passed [LinkML, HDMFSL] pairs give the same specs as hdmf/"
+    proposed=$(ls -d */linkml*/PROPOSED 2>/dev/null | wc -l | tr -d ' ')
+    echo "🎉 PASS  all $passed pairs pass: each linkml*/ folder gives the same specs as hdmf/,"
+    echo "         or it is one of the $proposed PROPOSED folders that the reader does not read yet"
 
 # Compare the HDMFSL specs and the LinkML specs of one pair (or all pairs) with test_pairs.py
 test target="" *args: _venv

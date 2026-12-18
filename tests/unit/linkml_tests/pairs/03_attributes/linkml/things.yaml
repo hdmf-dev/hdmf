@@ -55,3 +55,28 @@ classes:
             - alias: n
         annotations:
           spec_type: attribute
+
+  # A dataset type. The spec_type annotation of the class makes it an HDMFSL dataset.
+  # Its attributes use the same slot form as the attributes of a group.
+  Measurement:
+    description: A dataset type with attributes. HDMF permits attributes on groups and on datasets.
+    annotations:
+      spec_type: dataset
+    attributes:
+      # Measurement has no parent type. Thus, it must have its own name slot.
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      unit:
+        description: A required attribute of a dataset.
+        range: text
+        required: true
+        annotations:
+          spec_type: attribute
+      resolution:
+        description: An optional attribute of a dataset.
+        range: float
+        annotations:
+          spec_type: attribute

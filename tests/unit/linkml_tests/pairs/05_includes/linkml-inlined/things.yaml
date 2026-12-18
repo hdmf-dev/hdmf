@@ -1,3 +1,8 @@
+# Variant of ../linkml/things.yaml for decision B in docs/linkml_mapping_decisions.md.
+# The only change: each include slot uses "inlined: true", not "inlined_as_list: true".
+# Effect on LinkML data: for a multivalued slot, the children are a dictionary with the name as key, not a list.
+# Effect on HDMF: none. The reader makes the same HDMF specs from the two forms.
+
 id: https://w3id.org/hdmf/test/pairs/includes/things
 name: things
 
