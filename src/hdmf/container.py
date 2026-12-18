@@ -620,120 +620,6 @@ class AbstractContainer(metaclass=ExtenderMeta):
         warn(error_msg)
 
 
-class Container(AbstractContainer):
-    """A container that can contain other containers and has special functionality for printing."""
-
-    _pconf_allowed_keys = {'name', 'child', 'required_name', 'doc', 'settable'}
-
-    @classmethod
-    def _setter(cls, field):
-        """Returns a list of setter functions for the given field to be added to the class during class declaration."""
-        super_setter = AbstractContainer._setter(field)
-        ret = [super_setter]
-        # create setter with check for required name
-        # the AbstractContainer that is passed to the setter must have name = required_name
-        if field.get('required_name', None) is not None:
-            required_name = field['required_name']
-            idx1 = len(ret) - 1
-
-            def container_setter(self, val):
-                if val is not None:
-                    if not isinstance(val, AbstractContainer):
-                        msg = ("Field '%s' on %s has a required name and must be a subclass of AbstractContainer."
-                               % (field['name'], self.__class__.__name__))
-                        raise ValueError(msg)
-                    if val.name != required_name:
-                        msg = ("Field '%s' on %s must be named '%s'."
-                               % (field['name'], self.__class__.__name__, required_name))
-                        raise ValueError(msg)
-                ret[idx1](self, val)  # call the previous setter
-
-            ret.append(container_setter)
-
-        # create setter that accepts a value or tuple, list, or dict or values and sets the value's parent to self
-        if field.get('child', False):
-            idx2 = len(ret) - 1
-
-            def container_setter(self, val):
-                ret[idx2](self, val)  # call the previous setter
-                if val is not None:
-                    if isinstance(val, (tuple, list)):
-                        pass
-                    elif isinstance(val, dict):
-                        val = val.values()
-                    else:
-                        val = [val]
-                    for v in val:
-                        if not isinstance(v.parent, Container):
-                            v.parent = self
-                        else:
-                            # the ObjectMapper will create a link from self (parent) to v (child with existing parent)
-                            # still need to mark self as modified
-                            self.set_modified()
-
-            ret.append(container_setter)
-        return ret[-1]  # return the last setter (which should call the previous setters, if applicable)
-
-    def __repr__(self):
-        cls = self.__class__
-        template = "%s %s.%s at 0x%d" % (self.name, cls.__module__, cls.__name__, id(self))
-        if len(self.fields):
-            template += "\nFields:\n"
-        for k in sorted(self.fields):  # sorted to enable tests
-            v = self.fields[k]
-            if _is_collection(v):
-                if isinstance(v, (np.ndarray, list, tuple)) or v:
-                    template += "  {}: {}\n".format(k, self.__smart_str(v, 1))
-            else:
-                template += "  {}: {}\n".format(k, v)
-        return template
-
-    @property
-    def css_style(self) -> str:
-        """CSS styles for the HTML representation."""
-        return """
-        <style>
-            .container-fields {
-                font-family: "Open Sans", Arial, sans-serif;
-            }
-            .container-fields .field-value {
-                color: #00788E;
-            }
-            .container-fields details > summary {
-                cursor: pointer;
-                display: list-item;
-            }
-            .container-fields details > summary:hover {
-                color: #0A6EAA;
-            }
-        </style>
-        """
-
-    @property
-    def js_script(self) -> str:
-        """JavaScript for the HTML representation."""
-        return """
-        <script>
-            function copyToClipboard(text) {
-                navigator.clipboard.writeText(text).then(function() {
-                    console.log('Copied to clipboard: ' + text);
-                }, function(err) {
-                    console.error('Could not copy text: ', err);
-                });
-            }
-
-            document.addEventListener('DOMContentLoaded', function() {
-                let fieldKeys = document.querySelectorAll('.container-fields .field-key');
-                fieldKeys.forEach(function(fieldKey) {
-                    fieldKey.addEventListener('click', function() {
-                        let accessCode = fieldKey.getAttribute('title').replace('Access code: ', '');
-                        copyToClipboard(accessCode);
-                    });
-                });
-            });
-        </script>
-        """
-
     def _file_is_closed(self) -> bool:
         """Check if the backing file for this container is closed.
 
@@ -871,6 +757,121 @@ class Container(AbstractContainer):
             repr_html = generate_array_html_repr(array_info_dict, array.data, object_class)
 
         return f'<div style="margin-left: {level * 20}px;" class="container-fields">{repr_html}</div>'
+
+
+class Container(AbstractContainer):
+    """A container that can contain other containers and has special functionality for printing."""
+
+    _pconf_allowed_keys = {'name', 'child', 'required_name', 'doc', 'settable'}
+
+    @classmethod
+    def _setter(cls, field):
+        """Returns a list of setter functions for the given field to be added to the class during class declaration."""
+        super_setter = AbstractContainer._setter(field)
+        ret = [super_setter]
+        # create setter with check for required name
+        # the AbstractContainer that is passed to the setter must have name = required_name
+        if field.get('required_name', None) is not None:
+            required_name = field['required_name']
+            idx1 = len(ret) - 1
+
+            def container_setter(self, val):
+                if val is not None:
+                    if not isinstance(val, AbstractContainer):
+                        msg = ("Field '%s' on %s has a required name and must be a subclass of AbstractContainer."
+                               % (field['name'], self.__class__.__name__))
+                        raise ValueError(msg)
+                    if val.name != required_name:
+                        msg = ("Field '%s' on %s must be named '%s'."
+                               % (field['name'], self.__class__.__name__, required_name))
+                        raise ValueError(msg)
+                ret[idx1](self, val)  # call the previous setter
+
+            ret.append(container_setter)
+
+        # create setter that accepts a value or tuple, list, or dict or values and sets the value's parent to self
+        if field.get('child', False):
+            idx2 = len(ret) - 1
+
+            def container_setter(self, val):
+                ret[idx2](self, val)  # call the previous setter
+                if val is not None:
+                    if isinstance(val, (tuple, list)):
+                        pass
+                    elif isinstance(val, dict):
+                        val = val.values()
+                    else:
+                        val = [val]
+                    for v in val:
+                        if not isinstance(v.parent, Container):
+                            v.parent = self
+                        else:
+                            # the ObjectMapper will create a link from self (parent) to v (child with existing parent)
+                            # still need to mark self as modified
+                            self.set_modified()
+
+            ret.append(container_setter)
+        return ret[-1]  # return the last setter (which should call the previous setters, if applicable)
+
+    def __repr__(self):
+        cls = self.__class__
+        template = "%s %s.%s at 0x%d" % (self.name, cls.__module__, cls.__name__, id(self))
+        if len(self.fields):
+            template += "\nFields:\n"
+        for k in sorted(self.fields):  # sorted to enable tests
+            v = self.fields[k]
+            if _is_collection(v):
+                if isinstance(v, (np.ndarray, list, tuple)) or v:
+                    template += "  {}: {}\n".format(k, self.__smart_str(v, 1))
+            else:
+                template += "  {}: {}\n".format(k, v)
+        return template
+
+    @property
+    def css_style(self) -> str:
+        """CSS styles for the HTML representation."""
+        return """
+        <style>
+            .container-fields {
+                font-family: "Open Sans", Arial, sans-serif;
+            }
+            .container-fields .field-value {
+                color: #00788E;
+            }
+            .container-fields details > summary {
+                cursor: pointer;
+                display: list-item;
+            }
+            .container-fields details > summary:hover {
+                color: #0A6EAA;
+            }
+        </style>
+        """
+
+    @property
+    def js_script(self) -> str:
+        """JavaScript for the HTML representation."""
+        return """
+        <script>
+            function copyToClipboard(text) {
+                navigator.clipboard.writeText(text).then(function() {
+                    console.log('Copied to clipboard: ' + text);
+                }, function(err) {
+                    console.error('Could not copy text: ', err);
+                });
+            }
+
+            document.addEventListener('DOMContentLoaded', function() {
+                let fieldKeys = document.querySelectorAll('.container-fields .field-key');
+                fieldKeys.forEach(function(fieldKey) {
+                    fieldKey.addEventListener('click', function() {
+                        let accessCode = fieldKey.getAttribute('title').replace('Access code: ', '');
+                        copyToClipboard(accessCode);
+                    });
+                });
+            });
+        </script>
+        """
 
     @staticmethod
     def __smart_str(v, num_indent):
@@ -1107,6 +1108,41 @@ class Data(AbstractContainer):
         Subclasses should override this function to perform class-specific validation.
         """
         pass
+
+
+    def _repr_html_(self) -> str:
+        """Generates the HTML representation of the object."""
+        header_text = self.name if self.name == self.__class__.__name__ else f"{self.name} ({self.__class__.__name__})"
+        html_repr = Container.css_style.fget(self) + Container.js_script.fget(self)
+        html_repr += "<div class='container-wrap'>"
+        html_repr += f"<div class='container-header'><div class='xr-obj-type'><h3>{header_text}</h3></div></div>"
+        html_repr += self._closed_file_warning_html()
+        html_repr += self.generate_html_repr()
+        html_repr += "</div>"
+        return html_repr
+
+    def generate_html_repr(self, level: int = 0, access_code: str = ""):
+        """Generate the HTML representation of this object's fields and of its data."""
+        html_repr = ""
+        if self.fields:
+            html_repr += self._generate_html_repr(self.fields, level, access_code, is_field=True)
+        html_repr += self._generate_data_field_html(level, access_code)
+        return html_repr
+
+    def _generate_data_field_html(self, level: int = 0, access_code: str = ""):
+        """Generate a collapsible HTML entry that shows the data held by this object."""
+        data = self.data
+        if isinstance(data, (list, tuple)):
+            # Show list and tuple data the same way as array data, so that large values are summarized
+            # instead of being expanded one element at a time
+            try:
+                array = np.asarray(data)
+            except (ValueError, TypeError):
+                array = None
+            if array is not None and array.dtype != object:
+                data = array
+        data_access_code = f"{access_code}.data" if access_code else ".data"
+        return self._generate_field_html("data", data, level, data_access_code)
 
 
 class MultiContainerInterface(Container):

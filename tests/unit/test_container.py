@@ -769,6 +769,48 @@ class TestData(TestCase):
         self.assertTupleEqual(data_obj.shape, (2, 5))
 
 
+    def test_repr_html_shows_array_data(self):
+        """The HTML representation of a Data object shows its data."""
+        data_obj = Data('my_data', np.array([1, 2, 3, 4], dtype=np.int64))
+        html = data_obj._repr_html_()
+        self.assertIn('<h3>my_data (Data)</h3>', html)
+        self.assertIn('title=".data"><b>data</b>', html)
+        self.assertIn('NumPy array<br>', html)
+        self.assertIn('<br>[1 2 3 4]', html)
+
+    def test_repr_html_shows_list_data_as_array(self):
+        """List data is shown like array data, and large lists are summarized."""
+        html = Data('my_data', [1, 2, 3])._repr_html_()
+        self.assertIn('NumPy array<br>', html)
+        self.assertIn('<br>[1 2 3]', html)
+        html = Data('big', list(range(100000)))._repr_html_()
+        self.assertIn('Shape</th><td style="text-align: left">(100000,)</td>', html)
+        self.assertLess(len(html), 5000)
+
+    def test_repr_html_vectordata_shows_description_and_data(self):
+        """A VectorData object shows its description field and its data."""
+        html = VectorData(name='col', description='a column', data=np.array([1, 2, 3], dtype=np.int64))._repr_html_()
+        self.assertIn('<span class="field-value">a column</span>', html)
+        self.assertIn('<br>[1 2 3]', html)
+
+    def test_data_child_renders_data_in_parent_html(self):
+        """A Data object held as a child field of a Container shows its data in the parent's HTML."""
+
+        class ContainerWithDataChild(Container):
+            __fields__ = ({'name': 'values', 'child': True},)
+
+            @docval({'name': 'values', 'type': Data, 'doc': 'a Data child'})
+            def __init__(self, **kwargs):
+                super().__init__('parent')
+                self.values = kwargs['values']
+
+        obj = ContainerWithDataChild(values=Data('values', np.array([4, 5, 6], dtype=np.int64)))
+        html = obj._repr_html_()
+        self.assertIn("<b>values <span style='font-weight: normal; color: #888;'>(Data)</span></b>", html)
+        self.assertIn('title=".values.data"><b>data</b>', html)
+        self.assertIn('<br>[4 5 6]', html)
+
+
 class TestAbstractContainerFieldsConf(TestCase):
 
     def test_bad_fields_type(self):

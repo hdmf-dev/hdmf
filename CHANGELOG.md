@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.4.0 (unreleased)
+
+### Enhancements
+- Added an HTML representation for `Data` objects and their subclasses, such as `VectorData`. A `Data` object held as a field of a `Container` now shows its data when expanded, and the columns section of a `DynamicTable` now shows the data of each column in addition to its description. The HTML rendering helpers shared by `Container` and `Data` moved from `Container` to `AbstractContainer`. @jmamodeo [#PR](https://github.com/hdmf-dev/hdmf/pull/PR)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
