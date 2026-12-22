@@ -39,7 +39,8 @@ linkml *args: _venv
     #!/usr/bin/env bash
     set -uo pipefail
     status=0
-    {{python}} -m pytest tests/unit/linkml_tests "$@" || status=$?
+    # -rx lists the expected failures (the PROPOSED pairs) with their reasons
+    {{python}} -m pytest tests/unit/linkml_tests -rx "$@" || status=$?
     echo
     echo "== Integration tests comparing LinkML and HDMFSL derived schemas"
     just --justfile tests/unit/linkml_tests/pairs/justfile all || status=$?
