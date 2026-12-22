@@ -3,13 +3,13 @@
 ## Upcoming
 
 ### Enhancements
-- Added a `linkml` optional dependency group providing `linkml-runtime`, and hand-authored LinkML translations of a minimal `hdmf-common` test namespace (`base.yaml` and `sparse.yaml`) under `tests/unit/linkml_tests/fixtures/`. These are the fixtures the forthcoming LinkML reader and writer are tested against. @rly [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
+- Added a `linkml` optional dependency group providing `linkml-runtime`, and hand-authored LinkML translations of a minimal `hdmf-common` test namespace (`base.yaml` and `sparse.yaml`) under `tests/unit/linkml_tests/fixtures/`. These are the fixtures the forthcoming LinkML reader and writer are tested against. @rly [#1641](https://github.com/hdmf-dev/hdmf/pull/1641)
 
 ### Changed
-- When an `AttributeSpec` or `DatasetSpec` is given only `dims` or only `shape`, the value it fills in for the other is now a list (`[None, ...]` or `['dim_0', ...]`) instead of a tuple. A spec given only `dims` now compares equal to one given the same `dims` and an all-`None` `shape`, which the LinkML round trip relies on. @dionjwa [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
+- When an `AttributeSpec` or `DatasetSpec` is given only `dims` or only `shape`, the value it fills in for the other is now a list (`[None, ...]` or `['dim_0', ...]`) instead of a tuple. A spec given only `dims` now compares equal to one given the same `dims` and an all-`None` `shape`, which the LinkML round trip relies on. @dionjwa [#1641](https://github.com/hdmf-dev/hdmf/pull/1641)
 
 ### Documentation
-- Added documentation of the conventions for mapping HDMF schema language constructs to LinkML, scoped to the `base.yaml` and `CSRMatrix` types. @rly [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
+- Added documentation of the conventions for mapping HDMF schema language constructs to LinkML, scoped to the `base.yaml` and `CSRMatrix` types. @rly [#1641](https://github.com/hdmf-dev/hdmf/pull/1641)
 
 ## HDMF 6.3.0 (December 16, 2026)
 
