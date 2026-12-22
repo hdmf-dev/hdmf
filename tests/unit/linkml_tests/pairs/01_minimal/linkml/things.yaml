@@ -25,7 +25,7 @@ prefixes:
 # Not necessary. LinkML makes the same URIs from id. The convention keeps it.
 default_prefix: things
 
-# Not necessary for this test. 
+# Not necessary for this test.
 imports:
   # Necessary for range string on the name slot. An HDMFSL schema file has no imports
   # The linkml: part is expanded to https://w3id.org/linkml/ from the prefixes section above.

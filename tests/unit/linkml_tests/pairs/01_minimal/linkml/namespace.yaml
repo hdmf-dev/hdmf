@@ -38,9 +38,9 @@ imports:
   - things
 
 annotations:
-  # Equivalent to the HDMFSL author list and contact list. 
-  # An HDMF author is a name with an email. Thus, the convention uses an annotation 
-  # LinkML has contributors, but each item must be a URI or a CURIE. 
+  # Equivalent to the HDMFSL author list and contact list.
+  # An HDMF author is a name with an email. Thus, the convention uses an annotation
+  # LinkML has contributors, but each item must be a URI or a CURIE.
   authors:
     # A list must use the long form with value. linkml-lint does not accept a list in the short form.
     value:

@@ -652,4 +652,3 @@ Do not use these, because each one breaks the `Spec` round trip: snake_case dime
 - HDMFSL: [schema language description](https://hdmf-schema-language.readthedocs.io/en/latest/description.html)
 - Related work: [nwb-linkml](https://github.com/p2p-ld/nwb-linkml) ([docs](https://nwb-linkml.readthedocs.io/en/latest/)), for ideas only: its license is GPLv3, and the HDMF license is BSD
 - Epic #1486, issue #1487
-
