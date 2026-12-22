@@ -1,0 +1,14 @@
+id: https://w3id.org/hdmf/test/pairs/names
+name: pair-names
+description: Types with a fixed name or a default name.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pair_names: https://w3id.org/hdmf/test/pairs/names/
+default_prefix: pair_names
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  - things

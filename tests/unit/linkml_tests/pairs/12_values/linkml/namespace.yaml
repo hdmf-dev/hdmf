@@ -1,0 +1,12 @@
+id: https://w3id.org/hdmf/test/pairs/values
+name: pair-values
+description: Fixed values and default values of attributes and datasets.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  - things

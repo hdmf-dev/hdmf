@@ -1,0 +1,45 @@
+# PROPOSED. The reader does not read this form yet (question 11 in docs/linkml_mapping_decisions.md).
+
+id: https://w3id.org/hdmf/test/pairs/values/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Device:
+    description: A group type with fixed values and default values.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      format_version:
+        description: A fixed value. Each Device has the value 1.0.
+        range: text
+        required: true
+        # HDMFSL value. Use equals_number for a number.
+        equals_string: '1.0'
+        annotations:
+          spec_type: attribute
+      gain:
+        description: A default value. If the attribute is not set, its value is 1.0.
+        range: float
+        # HDMFSL default_value. The text has the form <type>(<value>).
+        ifabsent: float(1.0)
+        annotations:
+          spec_type: attribute
+      offset:
+        description: A dataset with a default value.
+        range: float
+        ifabsent: float(0.0)
+        annotations:
+          spec_type: dataset

@@ -1,0 +1,43 @@
+id: https://w3id.org/hdmf/test/pairs/multi-file/things
+name: things
+title: Things
+description: The types that use the root types.
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  # Necessary because the classes in this file use Container and Data. The reader does not add
+  # this import to the HDMFSL schema list. Only the imports of namespace.yaml make that list.
+  - base
+
+classes:
+
+  Thing:
+    description: A group type. Its parent type is in base.yaml.
+    is_a: Container
+    annotations:
+      spec_type: group
+    attributes:
+      data:
+        description: Zero or more Data objects. The type Data is in base.yaml.
+        range: Data
+        multivalued: true
+        inlined_as_list: true
+        annotations:
+          spec_type: dataset
+      values:
+        description: One Values object. The type Values is in this file.
+        range: Values
+        required: true
+        inlined_as_list: true
+        annotations:
+          spec_type: dataset
+
+  Values:
+    description: A dataset type. Its parent type is in base.yaml.
+    is_a: Data
+    annotations:
+      spec_type: dataset

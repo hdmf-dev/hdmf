@@ -1,0 +1,87 @@
+groups:
+- data_type_def: Thing
+  doc: A group type with one dataset for each dtype spelling.
+  datasets:
+  - name: d_float
+    dtype: float
+    doc: A float dataset.
+  - name: d_float32
+    dtype: float32
+    doc: A float32 dataset.
+  - name: d_double
+    dtype: double
+    doc: A double dataset.
+  - name: d_float64
+    dtype: float64
+    doc: A float64 dataset.
+  - name: d_long
+    dtype: long
+    doc: A long dataset.
+  - name: d_int64
+    dtype: int64
+    doc: A int64 dataset.
+  - name: d_int
+    dtype: int
+    doc: A int dataset.
+  - name: d_int32
+    dtype: int32
+    doc: A int32 dataset.
+  - name: d_short
+    dtype: short
+    doc: A short dataset.
+  - name: d_int16
+    dtype: int16
+    doc: A int16 dataset.
+  - name: d_int8
+    dtype: int8
+    doc: A int8 dataset.
+  - name: d_uint
+    dtype: uint
+    doc: A uint dataset.
+  - name: d_uint32
+    dtype: uint32
+    doc: A uint32 dataset.
+  - name: d_uint16
+    dtype: uint16
+    doc: A uint16 dataset.
+  - name: d_uint8
+    dtype: uint8
+    doc: A uint8 dataset.
+  - name: d_uint64
+    dtype: uint64
+    doc: A uint64 dataset.
+  - name: d_numeric
+    dtype: numeric
+    doc: A numeric dataset.
+  - name: d_text
+    dtype: text
+    doc: A text dataset.
+  - name: d_utf
+    dtype: utf
+    doc: A utf dataset.
+  - name: d_utf8
+    dtype: utf8
+    doc: A utf8 dataset.
+  - name: d_utf_8
+    dtype: utf-8
+    doc: A utf-8 dataset.
+  - name: d_ascii
+    dtype: ascii
+    doc: A ascii dataset.
+  - name: d_bytes
+    dtype: bytes
+    doc: A bytes dataset.
+  - name: d_bool
+    dtype: bool
+    doc: A bool dataset.
+  - name: d_isodatetime
+    dtype: isodatetime
+    doc: A isodatetime dataset.
+  - name: d_datetime
+    dtype: datetime
+    doc: A datetime dataset.
+  - name: d_date
+    dtype: date
+    doc: A date dataset.
+  - name: anything
+    doc: A dataset with no dtype. Its data can have all dtypes.

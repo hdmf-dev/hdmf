@@ -1,0 +1,26 @@
+# The HDMFSL test namespace that the LinkML fixtures translate. It lists only base.yaml and
+# sparse.yaml, which are read from the hdmf-common schema bundled with HDMF, so the namespace
+# metadata here matches namespace.yaml in the parent directory.
+namespaces:
+- name: hdmf-common-test
+  doc: Minimal test namespace for the HDMF to LinkML round trip. It declares the same namespace metadata as the
+    hdmf-common namespace but references only base.yaml and sparse.yaml.
+  author:
+  - Andrew Tritt
+  - Oliver Ruebel
+  - Ryan Ly
+  - Ben Dichter
+  contact:
+  - ajtritt@lbl.gov
+  - oruebel@lbl.gov
+  - rly@lbl.gov
+  - bdichter@lbl.gov
+  full_name: HDMF Common Test
+  schema:
+  - doc: base data types
+    source: base.yaml
+    title: Base data types
+  - doc: data types for different types of sparse matrices
+    source: sparse.yaml
+    title: Sparse data types
+  version: 1.10.0

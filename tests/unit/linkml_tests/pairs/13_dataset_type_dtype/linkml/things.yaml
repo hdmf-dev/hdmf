@@ -1,0 +1,57 @@
+# PROPOSED. The reader does not read this form yet (question 12 in docs/linkml_mapping_decisions.md).
+
+id: https://w3id.org/hdmf/test/pairs/dataset-type-dtype/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Identifiers:
+    description: A dataset type with a dtype and a shape.
+    annotations:
+      spec_type: dataset
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      # The values of the dataset. The range is the HDMFSL dtype. The array is the HDMFSL dims and shape.
+      value:
+        description: The values of the dataset.
+        range: int
+        required: true
+        array:
+          dimensions:
+            - alias: num_elements
+        annotations:
+          spec_type: value
+
+  SortedIdentifiers:
+    description: A child type. It gets the dtype and the shape from Identifiers.
+    is_a: Identifiers
+    annotations:
+      spec_type: dataset
+
+  Label:
+    description: A dataset type with a dtype and no shape.
+    annotations:
+      spec_type: dataset
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      value:
+        description: The value of the dataset.
+        range: text
+        required: true
+        annotations:
+          spec_type: value

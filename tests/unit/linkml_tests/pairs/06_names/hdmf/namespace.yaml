@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-names
+  doc: Types with a fixed name or a default name.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

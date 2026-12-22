@@ -1,0 +1,62 @@
+# PROPOSED. The reader does not read this form yet (question 9 in docs/linkml_mapping_decisions.md).
+
+id: https://w3id.org/hdmf/test/pairs/dataset-attributes/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Recording:
+    description: A group type with a named dataset that has attributes.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      # The named dataset. Its range is a nested class, because a slot cannot have attributes.
+      data:
+        description: The recorded values. This dataset has attributes.
+        range: Recording__data
+        required: true
+        inlined: true
+        annotations:
+          spec_type: dataset
+
+  # A nested class: it is not an HDMF type. It only describes the dataset "data" of Recording.
+  # The name is <parent class>__<slot name>, as in nwb-linkml.
+  Recording__data:
+    description: The dataset data of Recording.
+    annotations:
+      spec_type: dataset
+      nested: true
+    attributes:
+      # The values of the dataset: the HDMFSL dtype, dims, and shape (refer to question 12).
+      value:
+        description: The values of the dataset.
+        range: float
+        required: true
+        array:
+          dimensions:
+            - alias: time
+        annotations:
+          spec_type: value
+      unit:
+        description: The unit of the values.
+        range: text
+        required: true
+        annotations:
+          spec_type: attribute
+      conversion:
+        description: A factor that changes the values to the unit.
+        range: float
+        annotations:
+          spec_type: attribute

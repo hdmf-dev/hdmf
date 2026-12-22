@@ -1,0 +1,6 @@
+groups:
+- data_type_def: Container
+  doc: The root group type.
+datasets:
+- data_type_def: Data
+  doc: The root dataset type.

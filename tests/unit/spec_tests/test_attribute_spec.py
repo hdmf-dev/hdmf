@@ -66,14 +66,23 @@ class AttributeSpecTests(TestCase):
                              shape=shape)
         self.assertEqual(spec['shape'], shape)
         self.assertEqual(spec.shape, shape)
-        self.assertEqual(spec.dims, ('dim_0', 'dim_1'))
+        self.assertEqual(spec.dims, ['dim_0', 'dim_1'])
 
     def test_dims_without_shape(self):
         spec = AttributeSpec('attribute1',
                              'my first attribute',
                              'text',
                              dims=['test'])
-        self.assertEqual(spec.shape, (None, ))
+        self.assertEqual(spec.shape, [None])
+
+    def test_filled_in_shape_equals_explicit_shape(self):
+        """A spec given only dims equals one that also gives the all-None shape, and vice versa."""
+        dims_only = AttributeSpec('attribute1', 'my first attribute', 'text', dims=['test'])
+        both = AttributeSpec('attribute1', 'my first attribute', 'text', dims=['test'], shape=[None])
+        self.assertEqual(dims_only, both)
+        shape_only = AttributeSpec('attribute1', 'my first attribute', 'text', shape=[None])
+        both = AttributeSpec('attribute1', 'my first attribute', 'text', dims=['dim_0'], shape=[None])
+        self.assertEqual(shape_only, both)
 
     def test_build_spec(self):
         spec_dict = {'name': 'attribute1',

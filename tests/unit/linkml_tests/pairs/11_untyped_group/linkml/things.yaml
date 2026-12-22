@@ -1,0 +1,52 @@
+# PROPOSED. The reader does not read this form yet (question 10 in docs/linkml_mapping_decisions.md).
+
+id: https://w3id.org/hdmf/test/pairs/untyped-group/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Session:
+    description: A group type with a named group that has no type.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      # The named group. Its range is a nested class, because a slot cannot have children.
+      # No required: true, because the HDMFSL quantity is '?'.
+      settings:
+        description: The settings of the session. This group has no type.
+        range: Session__settings
+        inlined: true
+        annotations:
+          spec_type: group
+
+  # A nested class: it is not an HDMF type. It only describes the group "settings" of Session.
+  Session__settings:
+    description: The group settings of Session.
+    annotations:
+      spec_type: group
+      nested: true
+    attributes:
+      mode:
+        description: The mode of the session.
+        range: text
+        required: true
+        annotations:
+          spec_type: attribute
+      rate:
+        description: The sample rate.
+        range: float
+        required: true
+        annotations:
+          spec_type: dataset

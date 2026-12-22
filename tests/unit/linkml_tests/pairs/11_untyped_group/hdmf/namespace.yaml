@@ -1,0 +1,6 @@
+namespaces:
+- name: pair-untyped-group
+  doc: A named group in a group type. The named group has no type.
+  version: 0.1.0
+  schema:
+  - source: things.yaml

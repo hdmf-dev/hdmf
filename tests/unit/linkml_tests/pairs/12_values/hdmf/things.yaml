@@ -1,0 +1,19 @@
+groups:
+- data_type_def: Device
+  doc: A group type with fixed values and default values.
+  attributes:
+  - name: format_version
+    dtype: text
+    value: '1.0'
+    doc: A fixed value. Each Device has the value 1.0.
+  - name: gain
+    dtype: float
+    default_value: 1.0
+    required: false
+    doc: A default value. If the attribute is not set, its value is 1.0.
+  datasets:
+  - name: offset
+    dtype: float
+    default_value: 0.0
+    quantity: '?'
+    doc: A dataset with a default value.

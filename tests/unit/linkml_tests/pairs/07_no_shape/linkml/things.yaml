@@ -1,0 +1,31 @@
+id: https://w3id.org/hdmf/test/pairs/no-shape/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/no-shape/things/
+default_prefix: things
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Thing:
+    description: A group type with a dataset that has no shape.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      values:
+        description: A dataset with no shape. HDMF accepts a scalar and arrays of all shapes.
+        range: float
+        required: true
+        # This slot has no array. Thus, LinkML accepts only a scalar.
+        annotations:
+          spec_type: dataset

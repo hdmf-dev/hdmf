@@ -1,0 +1,19 @@
+groups:
+- data_type_def: Recording
+  doc: A group type with a named dataset that has attributes.
+  datasets:
+  - name: data
+    dtype: float
+    doc: The recorded values. This dataset has attributes.
+    dims:
+    - time
+    shape:
+    - null
+    attributes:
+    - name: unit
+      dtype: text
+      doc: The unit of the values.
+    - name: conversion
+      dtype: float
+      doc: A factor that changes the values to the unit.
+      required: false

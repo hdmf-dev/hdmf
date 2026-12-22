@@ -1,0 +1,192 @@
+id: https://w3id.org/hdmf/test/pairs/dtypes/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/dtypes/things/
+default_prefix: things
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Thing:
+    description: A group type with one dataset for each dtype spelling.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+      d_float:
+        description: A float dataset.
+        range: float  # The built-in LinkML type.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_float32:
+        description: A float32 dataset.
+        range: float32  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_double:
+        description: A double dataset.
+        range: double  # The built-in LinkML type.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_float64:
+        description: A float64 dataset.
+        range: float64  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_long:
+        description: A long dataset.
+        range: long  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_int64:
+        description: A int64 dataset.
+        range: int64  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_int:
+        description: A int dataset.
+        range: int  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_int32:
+        description: A int32 dataset.
+        range: int32  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_short:
+        description: A short dataset.
+        range: short  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_int16:
+        description: A int16 dataset.
+        range: int16  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_int8:
+        description: A int8 dataset.
+        range: int8  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_uint:
+        description: A uint dataset.
+        range: uint  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_uint32:
+        description: A uint32 dataset.
+        range: uint32  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_uint16:
+        description: A uint16 dataset.
+        range: uint16  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_uint8:
+        description: A uint8 dataset.
+        range: uint8  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_uint64:
+        description: A uint64 dataset.
+        range: uint64  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_numeric:
+        description: A numeric dataset.
+        range: numeric  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_text:
+        description: A text dataset.
+        range: text  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_utf:
+        description: A utf dataset.
+        range: utf  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_utf8:
+        description: A utf8 dataset.
+        range: utf8  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_utf_8:
+        description: A utf-8 dataset.
+        range: utf-8  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_ascii:
+        description: A ascii dataset.
+        range: ascii  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_bytes:
+        description: A bytes dataset.
+        range: bytes  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_bool:
+        description: A bool dataset.
+        range: bool  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_isodatetime:
+        description: A isodatetime dataset.
+        range: isodatetime  # A date or a date-time, as in HDMF. Refer to the open question about dates.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_datetime:
+        description: A datetime dataset.
+        range: datetime  # The built-in LinkML type accepts only a date-time. HDMF also accepts a date.
+        required: true
+        annotations:
+          spec_type: dataset
+      d_date:
+        description: A date dataset.
+        range: date  # The built-in LinkML type accepts only a date. HDMF also accepts a date-time.
+        required: true
+        annotations:
+          spec_type: dataset
+      anything:
+        description: A dataset with no dtype. Its data can have all dtypes.
+        range: AnyType  # Defined in hdmf-linkml-types.
+        required: true
+        annotations:
+          spec_type: dataset

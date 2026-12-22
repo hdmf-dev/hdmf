@@ -1,0 +1,15 @@
+namespaces:
+- name: pair-minimal
+  doc: One group type. The namespace uses all the namespace fields of HDMFSL.
+  full_name: Pair Minimal
+  version: 0.1.0
+  author:
+  - Ada Lovelace
+  - Alan Turing
+  contact:
+  - ada@example.org
+  - alan@example.org
+  schema:
+  - source: things.yaml
+    title: Things
+    doc: The types of this namespace.

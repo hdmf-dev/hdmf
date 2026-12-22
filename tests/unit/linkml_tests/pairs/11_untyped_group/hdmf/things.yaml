@@ -1,0 +1,15 @@
+groups:
+- data_type_def: Session
+  doc: A group type with a named group that has no type.
+  groups:
+  - name: settings
+    doc: The settings of the session. This group has no type.
+    quantity: '?'
+    attributes:
+    - name: mode
+      dtype: text
+      doc: The mode of the session.
+    datasets:
+    - name: rate
+      dtype: float
+      doc: The sample rate.

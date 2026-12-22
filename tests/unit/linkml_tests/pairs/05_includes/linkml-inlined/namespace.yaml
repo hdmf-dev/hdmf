@@ -1,0 +1,14 @@
+id: https://w3id.org/hdmf/test/pairs/includes
+name: pair-includes
+description: Child objects that have a type and no name, with each quantity.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pair_includes: https://w3id.org/hdmf/test/pairs/includes/
+default_prefix: pair_includes
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  - things

@@ -52,7 +52,7 @@ class DatasetSpecTests(TestCase):
         )
         self.assertEqual(spec['shape'], shape)
         self.assertEqual(spec.shape, shape)
-        self.assertEqual(spec.dims, ('dim_0', 'dim_1'))
+        self.assertEqual(spec.dims, ['dim_0', 'dim_1'])
 
     def test_dims_without_shape(self):
         spec = DatasetSpec(
@@ -61,7 +61,16 @@ class DatasetSpecTests(TestCase):
             name='dataset1',
             dims=("test",),
         )
-        self.assertEqual(spec.shape, (None, ))
+        self.assertEqual(spec.shape, [None])
+
+    def test_filled_in_shape_equals_explicit_shape(self):
+        """A spec given only dims equals one that also gives the all-None shape, and vice versa."""
+        dims_only = DatasetSpec(doc='my first dataset', dtype='int', name='dataset1', dims=['test'])
+        both = DatasetSpec(doc='my first dataset', dtype='int', name='dataset1', dims=['test'], shape=[None])
+        self.assertEqual(dims_only, both)
+        shape_only = DatasetSpec(doc='my first dataset', dtype='int', name='dataset1', shape=[None])
+        both = DatasetSpec(doc='my first dataset', dtype='int', name='dataset1', dims=['dim_0'], shape=[None])
+        self.assertEqual(shape_only, both)
 
     def test_empty_shape(self):
         with self.assertRaisesWith(ValueError, "'shape' must not be empty"):

@@ -1,0 +1,14 @@
+id: https://w3id.org/hdmf/test/pairs/no-shape
+name: pair-no-shape
+description: A dataset with no shape. HDMF accepts all shapes for this dataset.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pair_no_shape: https://w3id.org/hdmf/test/pairs/no-shape/
+default_prefix: pair_no_shape
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  - things

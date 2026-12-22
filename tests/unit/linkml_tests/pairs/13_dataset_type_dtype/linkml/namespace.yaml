@@ -1,0 +1,12 @@
+id: https://w3id.org/hdmf/test/pairs/dataset-type-dtype
+name: pair-dataset-type-dtype
+description: Dataset types that have a dtype and a shape.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  - things

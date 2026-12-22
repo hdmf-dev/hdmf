@@ -1,0 +1,7 @@
+groups:
+- data_type_def: Thing
+  doc: A group type with a dataset that has no shape.
+  datasets:
+  - name: values
+    dtype: float
+    doc: A dataset with no shape. HDMF accepts a scalar and arrays of all shapes.

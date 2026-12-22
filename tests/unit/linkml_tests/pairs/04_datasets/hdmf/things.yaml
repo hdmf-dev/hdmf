@@ -1,0 +1,37 @@
+groups:
+- data_type_def: Thing
+  doc: A group type with named datasets.
+  datasets:
+  - name: required_scalar
+    dtype: float
+    doc: A required dataset with no shape.
+  - name: optional_scalar
+    dtype: float
+    doc: An optional dataset with no shape.
+    quantity: '?'
+  - name: matrix
+    dtype: float
+    doc: A dataset with dimension names. One dimension has a fixed length.
+    dims:
+    - rows
+    - columns
+    shape:
+    - null
+    - 3
+  - name: unnamed_dims
+    dtype: int
+    doc: A dataset with a shape and no dimension names. HDMF gives the names dim_0 and dim_1.
+    shape:
+    - 2
+    - 4
+  - name: points
+    dtype: float
+    doc: A dataset with one dimension or two dimensions.
+    dims:
+    - - x
+    - - x
+      - y
+    shape:
+    - - null
+    - - null
+      - 3

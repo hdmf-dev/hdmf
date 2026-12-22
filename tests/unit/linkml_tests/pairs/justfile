@@ -1,0 +1,146 @@
+# Load the HDMFSL namespace and the LinkML schemas of one pair.
+#
+# From this folder:
+#   just                   # list the recipes
+#   just verify 01_minimal # load and compare 01_minimal/hdmf and each 01_minimal/linkml*/ folder
+#   just verify 01_minimal --json  # also print the JSON that the recipe compares
+#   just verify fixtures   # compare the LinkML fixtures with base.yaml and sparse.yaml of hdmf-common
+#   just all               # verify each pair, and show the output of a pair only if it fails
+#
+# "verify" compares the HDMF spec JSON of hdmf/ and each linkml*/ folder, item by item. It uses the
+# same comparison as test_pairs.py. To run it with pytest: just test 01_minimal
+#
+# A linkml*/ folder with a PROPOSED file has a form that the reader does not read yet. "verify"
+# shows it as PROPOSED. It fails only if the reader reads the form.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
+
+root := justfile_directory() / "../../../.."
+python := root / ".venv/bin/python"
+
+# List the recipes
+[private]
+default:
+    @just --justfile "{{justfile()}}" --list --unsorted
+
+# Load one pair (for example 01_minimal). Compare the HDMF spec JSON of hdmf/ and each linkml*/ folder.
+# Add --json to also print the JSON that the recipe compares.
+verify target *flags: _venv
+    #!{{python}}
+    import difflib
+    import os
+    import sys
+
+    # Use the checks in test_pairs.py, so that the recipe and the test do the same checks.
+    sys.path.insert(0, os.path.dirname("{{justfile_directory()}}"))
+    from hdmf.spec.linkml import UnsupportedLinkMLError
+    from test_pairs import (check_linkml_schema, compared_items, folder_labels, linkml_folder, linkml_folders,
+                            load_pair, proposal)
+
+    name = "{{target}}".rstrip("/")
+    show_json = "--json" in "{{flags}}".split()
+    variants = [v for p, v in linkml_folders() if p == name]
+    if not variants:
+        sys.exit(f"No pair folder with a linkml folder: {name}. Use a pair folder name or 'fixtures'.")
+
+    print(f"== Pair {name}")
+    failed = []
+    for variant in variants:
+        hdmf_label, linkml_label = folder_labels(name, variant)
+        print(f"-- Load {hdmf_label} and {linkml_label}")
+        schema, classes = check_linkml_schema(linkml_folder(name, variant))
+        print(f"✅ OK    {linkml_label} (SchemaView): schema {schema}, classes {', '.join(classes)}")
+        proposed = proposal(name, variant)
+        if proposed is not None:
+            # A proposed form: the reader must not read it yet (refer to the PROPOSED file).
+            try:
+                load_pair(name, variant)
+            except UnsupportedLinkMLError as error:
+                print(f"📝 PROPOSED {linkml_label}: the reader does not read this form yet, as expected.")
+                print(f"         Reason: {proposed}")
+                print(f"         Reader error: {error}")
+                continue
+            failed.append(variant)
+            print(f"   FAIL  {linkml_label}: the reader reads this proposed form now. Remove {linkml_label}PROPOSED.")
+            continue
+        hdmfsl, linkml = load_pair(name, variant)
+        for label, data in ((f"{hdmf_label} (YAMLSpecReader)", hdmfsl), (f"{linkml_label} (LinkMLSpecReader)", linkml)):
+            print(f"✅ OK    {label}: namespace {data['namespace']['name']}, types {', '.join(data['resolved'])}")
+
+        print(f"-- Compare the HDMF spec JSON of {hdmf_label} and {linkml_label}")
+        items = compared_items(hdmfsl, linkml)
+        different = 0
+        for label, hdmfsl_json, linkml_json in items:
+            if hdmfsl_json == linkml_json:
+                print(f"✅ SAME  {label}")
+                if show_json:
+                    print("         " + hdmfsl_json.replace("\n", "\n         "))
+            else:
+                different += 1
+                print(f"   DIFF  {label}")
+                diff = difflib.unified_diff(hdmfsl_json.splitlines(), linkml_json.splitlines(),
+                                            hdmf_label, linkml_label, lineterm="")
+                print("         " + "\n         ".join(diff))
+        if different:
+            failed.append(variant)
+            print(f"   FAIL  {linkml_label}: {different} of {len(items)} items are different from {hdmf_label}")
+        else:
+            print(f"🎉 PASS  {linkml_label}: all {len(items)} items are the same as {hdmf_label}")
+    if failed:
+        sys.exit(1)
+
+# Verify each pair. Show a green dot for a pair that passes and a red F for a pair that fails.
+# Show the output of a pair only if it fails. To see the output of one pair, use "just verify <pair>".
+all: _venv
+    #!/usr/bin/env bash
+    set -uo pipefail
+    cd "{{justfile_directory()}}"
+    logs="$(mktemp -d)"
+    trap 'rm -rf "$logs"' EXIT
+    passed=0
+    failed=()
+    # Use colours only in a terminal, as pytest does
+    if [ -t 1 ]; then green=$'\033[32m' red=$'\033[31m' reset=$'\033[0m'; else green="" red="" reset=""; fi
+    # "fixtures" compares the LinkML fixtures with the hdmf-common schema (refer to test_pairs.py).
+    for pair in fixtures */; do
+        pair="${pair%/}"
+        if just --justfile "{{justfile()}}" verify "$pair" >"$logs/$pair.log" 2>&1; then
+            passed=$((passed + 1))
+            printf '%s.%s' "$green" "$reset"
+        else
+            failed+=("$pair")
+            printf '%sF%s' "$red" "$reset"
+        fi
+    done
+    echo
+    for pair in ${failed[@]+"${failed[@]}"}; do
+        echo
+        cat "$logs/$pair.log"
+    done
+    # List the PROPOSED folders. The reader does not read them, so their specs are not compared.
+    proposed=(*/linkml*/PROPOSED)
+    [ -e "${proposed[0]}" ] || proposed=()
+    if [ ${#proposed[@]} -gt 0 ]; then
+        echo
+        echo "📝 NOT COMPARED: ${#proposed[@]} PROPOSED folders. The reader does not read them yet:"
+        for file in "${proposed[@]}"; do
+            echo "   ${file%/PROPOSED}/: $(cat "$file")"
+        done
+        echo
+    fi
+    if [ ${#failed[@]} -gt 0 ]; then
+        echo "   FAIL  ${#failed[@]} of $((passed + ${#failed[@]})) pairs are different: ${failed[*]}"
+        exit 1
+    fi
+    echo "🎉 PASS  all $passed pairs pass: each linkml*/ folder gives the same specs as hdmf/,"
+    echo "         except the ${#proposed[@]} PROPOSED folders above"
+
+# Compare the HDMFSL specs and the LinkML specs of one pair (or all pairs) with test_pairs.py
+test target="" *args: _venv
+    cd "{{root}}" && "{{python}}" -m pytest tests/unit/linkml_tests/test_pairs.py -k "{{target}}" "${@:2}"
+
+# Create the repository .venv with the linkml extra if necessary (uses the recipe in tests/justfile)
+[private]
+_venv:
+    @just --justfile "{{root}}/tests/justfile" _venv

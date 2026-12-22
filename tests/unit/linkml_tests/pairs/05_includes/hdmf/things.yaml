@@ -1,0 +1,28 @@
+groups:
+- data_type_def: Container
+  doc: The root group type.
+- data_type_def: Part
+  data_type_inc: Container
+  doc: A group type. A Thing contains one object of this type.
+- data_type_def: Thing
+  data_type_inc: Container
+  doc: A group type that contains child objects of specified types.
+  groups:
+  - data_type_inc: Part
+    doc: One Part object. Quantity 1 is the default.
+  - data_type_inc: Container
+    doc: Zero or one Container object.
+    quantity: '?'
+  datasets:
+  - data_type_inc: Data
+    doc: Zero or more Data objects.
+    quantity: '*'
+  - data_type_inc: Item
+    doc: One or more Item objects.
+    quantity: +
+datasets:
+- data_type_def: Data
+  doc: The root dataset type.
+- data_type_def: Item
+  data_type_inc: Data
+  doc: A dataset type. A Thing contains one or more objects of this type.

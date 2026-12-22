@@ -1,0 +1,14 @@
+id: https://w3id.org/hdmf/test/pairs/dtypes
+name: pair-dtypes
+description: One dataset for each HDMFSL dtype spelling. One more dataset has no dtype.
+version: 0.1.0
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pair_dtypes: https://w3id.org/hdmf/test/pairs/dtypes/
+default_prefix: pair_dtypes
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+  - things

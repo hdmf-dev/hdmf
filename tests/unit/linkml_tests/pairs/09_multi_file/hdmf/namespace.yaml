@@ -1,0 +1,11 @@
+namespaces:
+- name: pair-multi-file
+  doc: A namespace with two schema files. The types in one file use the types in the other file.
+  version: 0.1.0
+  schema:
+  - source: base.yaml
+    title: Base types
+    doc: The root types.
+  - source: things.yaml
+    title: Things
+    doc: The types that use the root types.

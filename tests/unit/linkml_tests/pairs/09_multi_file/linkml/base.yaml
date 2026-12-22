@@ -1,0 +1,35 @@
+id: https://w3id.org/hdmf/test/pairs/multi-file/base
+name: base
+title: Base types
+description: The root types.
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Container:
+    description: The root group type.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+
+  Data:
+    description: The root dataset type.
+    annotations:
+      spec_type: dataset
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true

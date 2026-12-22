@@ -1,0 +1,1 @@
+A dataset type keeps its dtype and shape in a 'value' slot. The reader does not support the 'value' slot (question 12).

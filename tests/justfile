@@ -1,0 +1,101 @@
+# Ways to run the HDMF tests.
+#
+# From the repository root, the root justfile loads this file as the `test` module:
+#   just test                    # list these recipes
+#   just test unit               # the whole unit suite
+#   just test linkml -q          # the LinkML tests, quietly
+#   just test path tests/unit/linkml_tests/test_reader.py::TestAcceptance -v
+# From this folder, call the recipes directly: `just` to list them, `just unit`, `just linkml -q`, ...
+#
+# Every recipe first runs the hidden `_venv` recipe, which creates .venv with uv if it does not
+# exist and installs hdmf (editable) with the extras and dependency groups that recipe needs. It
+# reinstalls only when pyproject.toml changes or a different set of extras or groups is asked for.
+#
+# Arguments after a recipe's own parameters go straight to pytest.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+set positional-arguments
+# run every recipe from the repository root, so paths are the same however it is called
+set working-directory := ".."
+
+# Python version for a new venv. Override with HDMF_PYTHON=3.13 just test unit
+python_version := env("HDMF_PYTHON", "3.12")
+# Optional extras from pyproject.toml to install. Override with HDMF_EXTRAS=all just test unit
+extras := env("HDMF_EXTRAS", "linkml,sparse,tqdm")
+venv := ".venv"
+python := venv / "bin/python"
+
+# List the test recipes
+[private]
+default:
+    @just --justfile "{{source_file()}}" --list --unsorted
+
+# Run the whole unit test suite
+unit *args: _venv
+    {{python}} -m pytest tests/unit "$@"
+
+# Run the LinkML unit tests, then the integration tests of the HDMFSL/LinkML pairs
+linkml *args: _venv
+    #!/usr/bin/env bash
+    set -uo pipefail
+    status=0
+    # -rx lists the expected failures (the PROPOSED pairs) with their reasons
+    {{python}} -m pytest tests/unit/linkml_tests -rx "$@" || status=$?
+    echo
+    echo "== Integration tests comparing LinkML and HDMFSL derived schemas"
+    just --justfile tests/unit/linkml_tests/pairs/justfile all || status=$?
+    exit $status
+
+# Run one directory, file, class, or test, e.g. tests/unit/spec_tests/test_group_spec.py::TestGroupSpec
+path target *args: _venv
+    {{python}} -m pytest "$@"
+
+# Run the unit tests whose names match a pytest -k expression, e.g. "quantity or shape"
+k expression *args: _venv
+    {{python}} -m pytest tests/unit -k "$@"
+
+# Rerun only the tests that failed last time (all of them if none failed)
+failed *args: _venv
+    {{python}} -m pytest tests/unit --last-failed "$@"
+
+# Measure coverage of a source folder over a test path, e.g. src/hdmf/spec/linkml tests/unit/linkml_tests
+cov source="src/hdmf" path="tests/unit": _venv
+    @# coverage run rather than pytest --cov, which fails importing numpy twice here
+    {{python}} -m coverage run --source="{{source}}" -m pytest "{{path}}" -q
+    {{python}} -m coverage report -m
+
+# Run a tox environment, e.g. pytest-py313-upgraded-optional. tox builds its own venvs.
+tox env="pytest-py312-upgraded" *args: _venv
+    {{python}} -m tox -e "$@"
+
+# List the tox environments
+tox-list: _venv
+    {{python}} -m tox list
+
+# Check that the Sphinx Gallery examples run without warnings or errors
+gallery: (_venv "test,docs")
+    {{python}} test_gallery.py
+
+# Run the unit tests and the gallery examples
+all: unit gallery
+
+# Create .venv if needed and install hdmf with the given dependency groups
+_venv groups="test":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -x "{{python}}" ]; then
+        echo "Creating {{venv}} with Python {{python_version}}"
+        uv venv "{{venv}}" --python "{{python_version}}" --prompt hdmf
+    fi
+    # one stamp per combination of extras and groups, so switching between them reinstalls
+    stamp="{{venv}}/.just-installed-$(printf '%s|%s' '{{extras}}' '{{groups}}' | shasum | cut -c1-12)"
+    if [ -f "$stamp" ] && [ "$stamp" -nt pyproject.toml ]; then
+        exit 0
+    fi
+    group_args=""
+    for group in $(echo '{{groups}}' | tr ',' ' '); do
+        group_args="$group_args --group $group"
+    done
+    echo "Installing hdmf[{{extras}}] with groups {{groups}} into {{venv}}"
+    uv pip install --python "{{python}}" -e ".[{{extras}}]" $group_args
+    touch "$stamp"

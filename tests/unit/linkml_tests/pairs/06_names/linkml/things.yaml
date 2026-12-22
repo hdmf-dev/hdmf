@@ -1,0 +1,42 @@
+id: https://w3id.org/hdmf/test/pairs/names/things
+name: things
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  things: https://w3id.org/hdmf/test/pairs/names/things/
+default_prefix: things
+
+imports:
+  - linkml:types
+  - ../../../fixtures/hdmf-linkml-types
+
+classes:
+
+  Container:
+    description: The root group type.
+    annotations:
+      spec_type: group
+    attributes:
+      name:
+        description: The name of this object in the HDMF file hierarchy.
+        identifier: true
+        range: string
+        required: true
+
+  Settings:
+    description: A group type. The name of its objects is always settings.
+    is_a: Container
+    annotations:
+      spec_type: group
+    slot_usage:
+      name:
+        equals_string: settings
+
+  Log:
+    description: A group type. The default name of its objects is log.
+    is_a: Container
+    annotations:
+      spec_type: group
+    slot_usage:
+      name:
+        ifabsent: string(log)
