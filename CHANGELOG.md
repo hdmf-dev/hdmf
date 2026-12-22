@@ -1,9 +1,17 @@
 # HDMF Changelog
 
-## HDMF 6.3.0 (December 16, 2026)
+## Upcoming
 
 ### Enhancements
 - Added a `linkml` optional dependency group providing `linkml-runtime`, and hand-authored LinkML translations of a minimal `hdmf-common` test namespace (`base.yaml` and `sparse.yaml`) under `tests/unit/linkml_tests/fixtures/`. These are the fixtures the forthcoming LinkML reader and writer are tested against. @rly [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
+
+### Changed
+- When an `AttributeSpec` or `DatasetSpec` is given only `dims` or only `shape`, the value it fills in for the other is now a list (`[None, ...]` or `['dim_0', ...]`) instead of a tuple. A spec given only `dims` now compares equal to one given the same `dims` and an all-`None` `shape`, which the LinkML round trip relies on. @dionjwa [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
+
+### Documentation
+- Added documentation of the conventions for mapping HDMF schema language constructs to LinkML, scoped to the `base.yaml` and `CSRMatrix` types. @rly [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
+
+## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
 - Fixed `Pandas4Warning` deprecation warnings with pandas 3.1 from passing `inplace` to `DataFrame.set_index`, `reset_index` and `drop` in `AlignedDynamicTable`, `drop_id_columns` and `HERD.to_dataframe`. @oruebel [#1631](https://github.com/hdmf-dev/hdmf/pull/1631)
@@ -25,15 +33,11 @@
 - Fixed validation against one namespace reporting a missing data type when a subtype defined in another loaded namespace, e.g., a second extension, is used where its parent type is expected. The validator now looks such a type up in the namespace stored on its builder, among the namespaces of the `NamespaceCatalog` that loaded the namespace being validated. @h-mayorquin [#1612](https://github.com/hdmf-dev/hdmf/pull/1612)
 
 ### Changed
-- When an `AttributeSpec` or `DatasetSpec` is given only `dims` or only `shape`, the value it fills in for the other is now a list (`[None, ...]` or `['dim_0', ...]`) instead of a tuple. A spec given only `dims` now compares equal to one given the same `dims` and an all-`None` `shape`, which the LinkML round trip relies on. @dionjwa [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
 - The `zarr` optional extra now installs hdmf-zarr 0.14 and zarr v3 on Python 3.12 and newer, instead of zarr v2. The Linux CI jobs pinned to Ubuntu 24.04 in #1614 run on `ubuntu-latest` again. @h-mayorquin [#1619](https://github.com/hdmf-dev/hdmf/pull/1619)
 - `HERD.add_ref_termset` now works on a container/attribute wrapped in a `TermSetWrapper`. `key` now also accepts a list, tuple, or array of terms. @rly [#1570](https://github.com/hdmf-dev/hdmf/pull/1570)
 - `ValidatorMap.validate` and `hdmf.common.validate` now return a `ValidationResult` instead of a list. `ValidationResult` carries an `errors` list and a `warnings` list, and it iterates, indexes, reports its `len`, tests for truth, and compares equal to a list as its `errors` list. Added `ValidationWarning`, a validation issue that leaves the data valid, and `ValidationIssue`, the common base class of `Error` and `ValidationWarning`. @sejalpunwatkar @rly [#1480](https://github.com/hdmf-dev/hdmf/pull/1480)
 - Two validation issues are now equal only when they have the same class. Previously any two issues with the same name, reason, and location were equal, and an issue also compared equal to that string. @sejalpunwatkar @rly [#1480](https://github.com/hdmf-dev/hdmf/pull/1480)
 - `MeaningsTable` now raises a `ValueError` when a value has more than one row, both in `add_row` and in the constructor. Reading a file with a repeated value warns instead. @h-mayorquin [#1609](https://github.com/hdmf-dev/hdmf/pull/1609)
-
-### Documentation
-- Added documentation of the conventions for mapping HDMF schema language constructs to LinkML, scoped to the `base.yaml` and `CSRMatrix` types. @rly [#1492](https://github.com/hdmf-dev/hdmf/pull/1492)
 
 ## HDMF 6.2.0 (August 19, 2026)
 
