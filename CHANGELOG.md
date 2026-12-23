@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed writing a container that is in two fields of the same parent container which are stored in different groups, e.g., a `TimeSeries` in both `NWBFile.acquisition` and `NWBFile.scratch` in PyNWB. Writing a new file raised a `KeyError`, and appending to a file silently skipped the second field. The second field is now stored as a link. @Aditya-galaxy [#1642](https://github.com/hdmf-dev/hdmf/pull/1642)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed

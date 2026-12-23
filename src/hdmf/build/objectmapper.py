@@ -1399,7 +1399,8 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 else:
                     new_builder = build_manager.build(value, source=source)
                 # use spec to determine what kind of HDF5 object this AbstractContainer corresponds to
-                if isinstance(spec, LinkSpec) or value.parent is not parent_container:
+                if (isinstance(spec, LinkSpec) or value.parent is not parent_container
+                        or self.__is_in_other_group(new_builder, builder)):
                     self.logger.debug("    Adding link to %s '%s' in %s '%s'"
                                       % (new_builder.__class__.__name__, new_builder.name,
                                          builder.__class__.__name__, builder.name))
@@ -1416,7 +1417,8 @@ class ObjectMapper(metaclass=ExtenderMeta):
                     builder.set_group(new_builder)
             elif value.container_source:  # make a link to an existing container
                 if (value.container_source != parent_container.container_source
-                        or value.parent is not parent_container):
+                        or value.parent is not parent_container
+                        or self.__is_in_other_group(build_manager.get_builder(value), builder)):
                     self.logger.debug("    Building %s '%s' (container source: %s) and adding a link to it"
                                       % (value.__class__.__name__, value.name, value.container_source))
                     if isinstance(spec, BaseStorageSpec):
@@ -1438,6 +1440,17 @@ class ObjectMapper(metaclass=ExtenderMeta):
             msg = ("Received %s, expected AbstractContainer or a list of AbstractContainers."
                    % value.__class__.__name__)
             raise ValueError(msg)
+
+    @staticmethod
+    def __is_in_other_group(value_builder, builder):
+        """Return True if ``value_builder`` is already in a group with a different name than ``builder``.
+
+        A container can be in two fields of its parent that are stored in different groups. Its parent is then the
+        same for both fields and does not show that the container is already stored in the other group. Compare the
+        names because a group can have a new builder, e.g., on export, while the builders in it are reused.
+        """
+        return (value_builder is not None and value_builder.parent is not None
+                and value_builder.parent.name != builder.name)
 
     def __get_subspec_values(self, builder, spec, manager, guessed_links=None):
         """Get the values of the subspecs of ``spec`` from ``builder``.
