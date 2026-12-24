@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Deprecated
+- Deprecated adding a string to a ragged column of a `DynamicTable`, e.g., `table.add_row(col="hello")`, which stores each character as a separate element. This now raises a `FutureWarning` and will raise an error in HDMF 8.0. Pass a list instead, e.g., `table.add_row(col=["hello"])`. @Konseptt [#1645](https://github.com/hdmf-dev/hdmf/pull/1645)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
