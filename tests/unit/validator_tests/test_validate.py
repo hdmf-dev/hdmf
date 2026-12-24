@@ -962,6 +962,39 @@ class TestLinkAndChildMatchingDataType(TestCase):
         self.validate_matching_link_data_type_case(datasets, groups, links)
 
 
+class TestSubtypeFromAnotherNamespace(TestCase):
+
+    def test_device_subtype_from_another_extension(self):
+        """Test that a Device subtype from one extension is accepted as the device of an ImagingPlane when
+        validating against another extension that does not include the first one"""
+        other_extension_catalog = SpecCatalog()
+        other_extension_catalog.register_spec(GroupSpec('A device', data_type_def='Device'), 'core.yaml')
+        imaging_plane_spec = GroupSpec('An imaging plane', data_type_def='ImagingPlane',
+                                       links=[LinkSpec('The device used', name='device', target_type='Device')])
+        other_extension_catalog.register_spec(imaging_plane_spec, 'core.yaml')
+        other_extension = SpecNamespace('another extension', 'ndx-other-extension', [{'namespace': CORE_NAMESPACE}],
+                                        version='0.1.0', catalog=other_extension_catalog)
+
+        device_extension_catalog = SpecCatalog()
+        custom_device_spec = GroupSpec('A custom device', data_type_def='CustomDevice', data_type_inc='Device')
+        device_extension_catalog.register_spec(custom_device_spec, 'ndx-custom-device.yaml')
+        schema = [{'namespace': CORE_NAMESPACE}, {'source': 'ndx-custom-device.yaml'}]
+        device_extension = SpecNamespace('an extension with a custom device', 'ndx-custom-device', schema,
+                                         version='0.1.0', catalog=device_extension_catalog)
+
+        ns_catalog = NamespaceCatalog()
+        ns_catalog.add_namespace(other_extension.name, other_extension)
+        ns_catalog.add_namespace(device_extension.name, device_extension)
+
+        custom_device = GroupBuilder('custom_device',
+                                     attributes={'data_type': 'CustomDevice', 'namespace': 'ndx-custom-device'})
+        imaging_plane = GroupBuilder('imaging_plane', attributes={'data_type': 'ImagingPlane'},
+                                     links=[LinkBuilder(name='device', builder=custom_device)])
+
+        result = ValidatorMap(other_extension).validate(imaging_plane)
+        self.assertEqual(result, [])
+
+
 class TestMultipleChildrenAtDifferentLevelsOfInheritance(TestCase):
     """When multiple children can satisfy multiple specs due to data_type
     inheritance, the validation needs to carefully match builders against specs
@@ -1689,12 +1722,10 @@ class TestVlenStringData(ValidatorTestBase):
     def test_object_dtype_array_utf(self):
         """Test that validator can determine dtype for non-empty zarr.Array with object dtype"""
         import zarr
-        import numcodecs
+        from zarr.dtype import VariableLengthUTF8
 
         # Create a zarr array with object dtype containing strings
-        zarr_array = zarr.array(['string1', 'string2', 'string3'],
-                                dtype=object,
-                                object_codec=numcodecs.VLenUTF8())
+        zarr_array = zarr.array(['string1', 'string2', 'string3'], dtype=VariableLengthUTF8())
         bar_builder = GroupBuilder('my_bar',
                                    attributes={'data_type': 'Bar', 'attr1': 'a string attribute'},
                                    datasets=[DatasetBuilder('data', zarr_array)])
@@ -1707,12 +1738,11 @@ class TestVlenStringData(ValidatorTestBase):
     def test_object_dtype_array_ascii_bytes(self):
         """Test that validator can determine dtype for zarr.Array with object dtype containing ASCII bytes"""
         import zarr
-        import numcodecs
+        from zarr.dtype import VariableLengthBytes
 
         # Create a zarr array with object dtype containing bytes (ASCII strings)
-        zarr_array = zarr.array(np.array(['string1', 'string2'], dtype=bytes),
-                                dtype=object,
-                                object_codec=numcodecs.VLenBytes())
+        zarr_array = zarr.array(np.array(['string1', 'string2'], dtype=bytes).astype(object),
+                                dtype=VariableLengthBytes())
         bar_builder = GroupBuilder('my_bar',
                                    attributes={'data_type': 'Bar', 'attr1': 'a string attribute'},
                                    datasets=[DatasetBuilder('data', zarr_array)])
@@ -1724,10 +1754,10 @@ class TestVlenStringData(ValidatorTestBase):
     def test_empty_object_dtype_array(self):
         """Test that validator can determine dtype for empty zarr.Array with object dtype"""
         import zarr
-        import numcodecs
+        from zarr.dtype import VariableLengthUTF8
 
         # Create an empty zarr array with object dtype
-        empty_zarr_array = zarr.array([], dtype=object, object_codec=numcodecs.VLenUTF8())
+        empty_zarr_array = zarr.array([], dtype=VariableLengthUTF8())
         bar_builder = GroupBuilder('my_bar',
                                    attributes={'data_type': 'Bar', 'attr1': 'a string attribute'},
                                    datasets=[DatasetBuilder('data', empty_zarr_array)])
@@ -1739,10 +1769,10 @@ class TestVlenStringData(ValidatorTestBase):
     def test_utf8_for_ascii_zarr(self):
         """Test that validator does not allow UTF-8 data where ASCII is specified for zarr object dtype arrays"""
         import zarr
-        import numcodecs
+        from zarr.dtype import VariableLengthUTF8
 
         # Create a zarr array with UTF-8 strings
-        zarr_array = zarr.array(['string1', 'string2', 'string3'], dtype=object, object_codec=numcodecs.VLenUTF8())
+        zarr_array = zarr.array(['string1', 'string2', 'string3'], dtype=VariableLengthUTF8())
         bar_builder = GroupBuilder('my_foo',
                                    attributes={'data_type': 'Foo', 'attr1': 'a string attribute'},
                                    datasets=[DatasetBuilder('data', zarr_array)])
