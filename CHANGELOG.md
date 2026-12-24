@@ -1,5 +1,7 @@
 # HDMF Changelog
 
+<!-- towncrier release notes start -->
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed

@@ -12,7 +12,10 @@ Prepare for release of HDMF [version]
 - [ ] Update `README.rst` as needed
 - [ ] Update `src/hdmf/common/hdmf-common-schema` submodule as needed. Check the version number and commit SHA
   manually. Make sure we are using the latest release and not the latest commit on the `main` branch.
-- [ ] Update changelog (set release date) in `CHANGELOG.md` and any other docs as needed
+- [ ] Build the changelog with `uvx towncrier build --version <version> --date "<Month D, YYYY>"`, using the planned
+  release date. This adds a section to `CHANGELOG.md` and deletes the files in `changelog.d`. Review the new section and
+  edit it as needed. If another PR is merged to `dev` before the release, move its entry into the new section.
+- [ ] Update any other docs as needed
 - [ ] Run tests locally including gallery tests, and inspect all warnings and outputs
   (`pytest && python test_gallery.py`). Try to remove all warnings.
 - [ ] Run PyNWB tests locally including gallery and validation tests, and inspect all warnings and outputs

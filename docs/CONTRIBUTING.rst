@@ -78,7 +78,7 @@ From your local copy directory, use the following commands.
     * Ensure the PR description clearly describes the problem and solution.
     * Include the relevant issue number if applicable.
     * Before submitting, please ensure that:
-      * The proposed changes include an addition to ``CHANGELOG.md`` describing your changes. To label the change with the PR number, you will have to first create the PR, then edit the ``CHANGELOG.md`` with the PR number, and push that change.
+      * The proposed changes include a changelog entry, which is a new file in ``changelog.d`` named ``<PR number>.<type>.md``. You will have to create the PR first to get its number. See the `changelog instructions <https://github.com/hdmf-dev/hdmf/blob/dev/changelog.d/README.md>`_ for the types and the format. Do not edit ``CHANGELOG.md`` directly.
       * The code follows our coding style. This can be checked running ``ruff`` from the source directory.
     * **NOTE:** Contributed branches will be removed by the development team after the merge is complete and should, hence, not be used after the pull request is complete.
 
