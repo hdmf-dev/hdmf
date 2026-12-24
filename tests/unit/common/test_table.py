@@ -2126,8 +2126,8 @@ class TestDynamicTableClassColumns(TestCase):
     def test_add_opt_column_mismatched_index_data(self):
         """Test that adding an optional column from __columns__ with non-matched table raises a warning."""
         table = SubTable(name='subtable', description='subtable description')
-        table.add_row(col1='a', col3='c', col5='e', col7='g')
-        table.add_row(col1='a', col3='c', col5='e', col7='g')
+        table.add_row(col1='a', col3=['c'], col5='e', col7=['g'])
+        table.add_row(col1='a', col3=['c'], col5='e', col7=['g'])
         msg = ("Column 'col2' is predefined in SubTable with index=False which does not match the entered index "
                "argument. The predefined index spec will be ignored. "
                "Please ensure the new column complies with the spec. "
@@ -2163,22 +2163,22 @@ class TestDynamicTableClassColumns(TestCase):
     def test_add_opt_column_after_data(self):
         """Test that adding an optional column from __columns__ with data works."""
         table = SubTable(name='subtable', description='subtable description')
-        table.add_row(col1='a', col3='c', col5='e', col7='g')
+        table.add_row(col1='a', col3=['c'], col5='e', col7=['g'])
         table.add_column(name='col2', description='column #2', data=('b', ))
         self.assertTupleEqual(table.col2.data, ('b', ))
 
     def test_add_opt_ind_column_after_data(self):
         """Test that adding an optional, indexed column from __columns__ with data works."""
         table = SubTable(name='subtable', description='subtable description')
-        table.add_row(col1='a', col3='c', col5='e', col7='g')
+        table.add_row(col1='a', col3=['c'], col5='e', col7=['g'])
         # TODO this use case is tricky and should not be allowed
         # table.add_column(name='col4', description='column #4', data=(('b', 'b2'), ))
 
     def test_add_row_opt_column(self):
         """Test that adding a row with an optional column works."""
         table = SubTable(name='subtable', description='subtable description')
-        table.add_row(col1='a', col2='b', col3='c', col4=('d1', 'd2'), col5='e', col7='g')
-        table.add_row(col1='a', col2='b2', col3='c', col4=('d3', 'd4'), col5='e', col7='g')
+        table.add_row(col1='a', col2='b', col3=['c'], col4=('d1', 'd2'), col5='e', col7=['g'])
+        table.add_row(col1='a', col2='b2', col3=['c'], col4=('d3', 'd4'), col5='e', col7=['g'])
         self.assertTupleEqual(table.colnames, ('col1', 'col3', 'col5', 'col7', 'col2', 'col4'))
         self.assertEqual(table.col2.description, 'optional column')
         self.assertEqual(table.col4.description, 'optional, indexed column')
@@ -2188,10 +2188,10 @@ class TestDynamicTableClassColumns(TestCase):
     def test_add_row_opt_column_after_data(self):
         """Test that adding a row with an optional column after adding a row without the column raises an error."""
         table = SubTable(name='subtable', description='subtable description')
-        table.add_row(col1='a', col3='c', col5='e', col7='g')
+        table.add_row(col1='a', col3=['c'], col5='e', col7=['g'])
         msg = "column must have the same number of rows as 'id'"  # TODO improve error message
         with self.assertRaisesWith(ValueError, msg):
-            table.add_row(col1='a', col2='b', col3='c', col5='e', col7='g')
+            table.add_row(col1='a', col2='b', col3=['c'], col5='e', col7=['g'])
 
     def test_init_columns_add_req_column(self):
         """Test that passing a required column to init works."""
@@ -2862,6 +2862,22 @@ class TestVectorIndex(TestCase):
         self.assertListEqual(foo_ind.data, [2, 3])
         self.assertListEqual(foo_ind[0], ['a', 'b'])
         self.assertListEqual(foo_ind[1], ['c'])
+
+    def test_add_string_deprecated(self):
+        """Test that adding a bare string to a ragged column warns, and that a list of strings does not."""
+        msg = ("Adding a string to the ragged column 'col' stores each of its characters as a separate element. "
+               "This is deprecated and will raise an error in HDMF 8.0. To add a single string, wrap it in a list.")
+        # value to add, the same value wrapped in a list, number of index levels
+        for value, wrapped, index in (("ab", ["ab"], 1), (b"ab", [b"ab"], 1), (["ab"], [["ab"]], 2)):
+            with self.subTest(value=value):
+                table = DynamicTable(name='table', description='a table')
+                table.add_column(name='col', description='a ragged column', index=index)
+                with self.assertWarnsWith(FutureWarning, msg):
+                    table.add_row(col=value)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error")
+                    table.add_row(col=wrapped)
+                self.assertEqual(table['col'][1], wrapped)
 
     def test_get_with_boolean(self):
         """Test VectorIndex.get with boolean argument"""

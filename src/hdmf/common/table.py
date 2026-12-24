@@ -144,6 +144,13 @@ class VectorIndex(VectorData):
         Add the given data value to the target VectorData and append the corresponding index to this VectorIndex
         :param arg: The data value to be added to self.target
         """
+        if isinstance(arg, (str, bytes)):
+            # a FutureWarning, unlike a DeprecationWarning, is shown by default even though the warning is attributed
+            # to hdmf when this method is called from DynamicTable.add_row
+            warn(f"Adding a string to the ragged column '{self.get_target_data().name}' stores each of its characters "
+                 "as a separate element. This is deprecated and will raise an error in HDMF 8.0. To add a single "
+                 "string, wrap it in a list.",
+                 FutureWarning, stacklevel=2)
         if isinstance(self.target, VectorIndex):
             for a in arg:
                 self.target.add_vector(a)
