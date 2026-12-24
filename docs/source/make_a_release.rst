@@ -38,7 +38,8 @@ Prerequisites
 
 * Documentation builds on the `ReadTheDocs project`_ on the "dev" build.
 
-* Release notes have been prepared.
+* Release notes have been prepared by running ``towncrier build``, which collects the files in ``changelog.d`` into
+  ``CHANGELOG.md``. See the release pull request template for the command.
 
 * An appropriate new version number has been selected.
 
