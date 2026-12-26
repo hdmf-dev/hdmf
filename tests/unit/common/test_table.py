@@ -3013,6 +3013,34 @@ class TestDynamicTableAddIndexRoundTrip(H5RoundTripMixin, TestCase):
         return table
 
 
+class TestAppendEmptyRaggedRow(TestCase):
+    """Test adding a row with an empty ragged value to a table that was read from a file."""
+
+    def setUp(self):
+        self.path = get_temp_filepath()
+
+    def tearDown(self):
+        remove_test_file(self.path)
+
+    def test_append(self):
+        table = DynamicTable(name="table0", description="an example table")
+        table.add_column(name="ragged", description="a ragged column", index=True)
+        table.add_row(ragged=[1.0, 2.0])
+        with HDF5IO(self.path, manager=get_manager(), mode="w") as io:
+            io.write(table)
+
+        with HDF5IO(self.path, manager=get_manager(), mode="a") as io:
+            table = io.read()
+            table.add_row(ragged=[])
+            table.add_row(ragged=[3.0])
+            io.write(table)
+
+        with HDF5IO(self.path, manager=get_manager(), mode="r") as io:
+            table = io.read()
+            self.assertEqual(len(table), 3)
+            self.assertListEqual([list(table["ragged"][i]) for i in range(3)], [[1.0, 2.0], [], [3.0]])
+
+
 class TestDynamicTableAddEnumRoundTrip(H5RoundTripMixin, TestCase):
 
     def setUpContainer(self):
