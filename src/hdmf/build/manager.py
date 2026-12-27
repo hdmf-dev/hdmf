@@ -652,10 +652,13 @@ class TypeMap:
         if isinstance(spec, DatasetSpec):
             if isinstance(spec.dtype, RefSpec):
                 self.get_dt_container_cls(spec.dtype.target_type, namespace)
-        # recurse into nested types
+        # The parent class already resolves inherited fields in its own namespace.
+        # Reinterpreting them in the descendant namespace can recurse into a local
+        # type that shadows a same-named imported type. Still check overrides.
         if isinstance(spec, GroupSpec):
             for child_spec in (spec.groups + spec.datasets + spec.links):
-                __check_dependent_types_helper(child_spec, namespace)
+                if not spec.is_inherited_spec(child_spec) or spec.is_overridden_spec(child_spec):
+                    __check_dependent_types_helper(child_spec, namespace)
 
     def __get_parent_cls(self, namespace: str, data_type: str, spec: Union[GroupSpec, DatasetSpec]) -> type:
         """Get the parent class for the given namespace, data_type, and spec.

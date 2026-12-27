@@ -4,7 +4,7 @@
 
 ### Fixed
 - Preserve locally defined namespace types when a dependency defines a type with the same name, so existing
-  extension files resolve to their original specifications and container classes (#1596).
+  extension files resolve to their original specifications and container classes (#1596, #1643).
 
 ## HDMF 6.3.0 (December 16, 2026)
 

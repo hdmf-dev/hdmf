@@ -5,6 +5,7 @@ import ruamel.yaml as yaml
 
 from hdmf.backends.hdf5 import HDF5IO
 from hdmf.build import BuildManager, TypeMap
+from hdmf.common import DynamicTable, MeaningsTable, get_type_map
 from hdmf.utils import get_docval
 
 
@@ -76,3 +77,22 @@ def test_local_type_precedes_namespace_import(tmp_path, source_first, explicit_i
         read_local = io.read()
         assert isinstance(read_local, read_map.get_dt_container_cls('Thing', 'extension'))
         assert read_local.value == 42
+
+
+def test_local_meanings_table_inherits_registered_dynamic_table(tmp_path):
+    """A parent's inherited containment slot must not recurse into its local subtype."""
+    extension_path = _write_namespace(
+        tmp_path,
+        'legacy_extension',
+        [{'namespace': 'hdmf-common'}, {'source': 'legacy_extension.yaml'}],
+        [{'data_type_def': 'MeaningsTable', 'data_type_inc': 'DynamicTable', 'doc': 'legacy meanings table',
+          'attributes': [{'name': 'legacy_value', 'doc': 'legacy attribute', 'dtype': 'int'}]}],
+    )
+    type_map = get_type_map()
+    type_map.load_namespaces(extension_path)
+    local_cls = type_map.get_dt_container_cls('MeaningsTable', 'legacy_extension')
+    assert issubclass(local_cls, DynamicTable)
+    assert local_cls is not MeaningsTable
+    assert type_map.get_dt_container_cls('MeaningsTable', 'hdmf-common') is MeaningsTable
+    assert 'legacy_value' in {arg['name'] for arg in get_docval(local_cls.__init__)}
+    assert 'target' not in {arg['name'] for arg in get_docval(local_cls.__init__)}
