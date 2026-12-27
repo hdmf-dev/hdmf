@@ -596,31 +596,44 @@ class NamespaceCatalog:
         catalog = SpecCatalog()
         source_types = list()
         included_types = dict()
+        # Register local definitions before imported specifications, regardless of
+        # schema order. An extension may predate a dependency's same-named type.
         for s in namespace['schema']:
+            if 'source' not in s:
+                if 'namespace' not in s:
+                    raise ValueError("Spec '%s' schema must have either 'source' or 'namespace' key" % ns_name)
+                continue
             # types_key may be different in each spec namespace, so check both the __spec_namespace_cls types key
             # and the parent SpecNamespace types key. NOTE: this does not handle more than one custom types key
             types_to_load = s.get(self.__spec_namespace_cls.types_key(), s.get(SpecNamespace.types_key()))
-            if types_to_load is not None:  # schema specifies specific types from 'source' or 'namespace'
+            if types_to_load is not None:
                 types_to_load = set(types_to_load)
+            loaded_types = self.__load_spec_file(reader, s['source'], catalog, types_to_load)
+            source_types.extend(loaded_types.keys())
+            self.__included_sources.setdefault(ns_name, list()).append(s['source'])
+
+        local_types = set(source_types)
+        for s in namespace['schema']:
             if 'source' in s:
-                # read specs from file
-                loaded_types = self.__load_spec_file(reader, s['source'], catalog, types_to_load)
-                source_types.extend(loaded_types.keys())
-                self.__included_sources.setdefault(ns_name, list()).append(s['source'])
-            elif 'namespace' in s:
-                # load specs from namespace
-                try:
-                    inc_ns = self.get_namespace(s['namespace'])
-                except KeyError as e:
-                    raise ValueError("Could not load namespace '%s'" % s['namespace']) from e
-                if types_to_load is None:
-                    types_to_load = inc_ns.get_registered_types()  # load all types in namespace
-                registered_types = set()
-                for ndt in types_to_load:
-                    self.__register_type(ndt, inc_ns, catalog, registered_types)
-                included_types[s['namespace']] = tuple(sorted(registered_types))
+                continue
+            try:
+                inc_ns = self.get_namespace(s['namespace'])
+            except KeyError as e:
+                raise ValueError("Could not load namespace '%s'" % s['namespace']) from e
+            types_to_load = s.get(self.__spec_namespace_cls.types_key(), s.get(SpecNamespace.types_key()))
+            available_types = inc_ns.get_registered_types()
+            if types_to_load is None:
+                types_to_load = available_types  # load all types in namespace
             else:
-                raise ValueError("Spec '%s' schema must have either 'source' or 'namespace' key" % ns_name)
+                types_to_load = set(types_to_load)
+            # Treat local types which exist in the imported namespace as already
+            # registered, including when discovered recursively as dependencies.
+            # Do not return those names as imports: TypeMap would then overwrite
+            # the extension's local class mapping with the imported class.
+            registered_types = local_types.intersection(available_types)
+            for ndt in types_to_load:
+                self.__register_type(ndt, inc_ns, catalog, registered_types)
+            included_types[s['namespace']] = tuple(sorted(registered_types - local_types))
 
         # construct namespace
         ns = self.__spec_namespace_cls.build_namespace(catalog=catalog, **namespace)
