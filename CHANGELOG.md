@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed an `IndexError` when selecting the first row of a ragged column with a negative index. @cospan1602 [#1649](https://github.com/hdmf-dev/hdmf/pull/1649)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
