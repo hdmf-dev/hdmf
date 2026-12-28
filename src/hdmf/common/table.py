@@ -203,6 +203,8 @@ class VectorIndex(VectorData):
         return target
 
     def __get_slice(self, arg):
+        if arg < 0:
+            arg = range(len(self))[arg]
         start = 0 if arg == 0 else self.data[arg - 1]
         end = self.data[arg]
         return slice(start, end)

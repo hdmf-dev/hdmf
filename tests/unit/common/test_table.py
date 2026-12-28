@@ -2863,6 +2863,14 @@ class TestVectorIndex(TestCase):
         self.assertListEqual(foo_ind[0], ['a', 'b'])
         self.assertListEqual(foo_ind[1], ['c'])
 
+    def test_negative_indices(self):
+        data = VectorData(name='data', description='desc', data=['a', 'b', 'c'])
+        index = VectorIndex(name='index', data=[2, 3], target=data)
+        self.assertEqual(index[-2], ['a', 'b'])
+        self.assertEqual(index[[-1, -2]], [['c'], ['a', 'b']])
+        with self.assertRaises(IndexError):
+            index[-3]
+
     def test_get_with_boolean(self):
         """Test VectorIndex.get with boolean argument"""
         data = VectorData(name='data', description='desc', data=['a', 'b', 'c', 'd', 'e'])
