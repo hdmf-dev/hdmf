@@ -388,6 +388,71 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 cls.__check_for_complex_numbers(item)
 
     @classmethod
+    def __sequence_items(cls, values):
+        for item in values:
+            if isinstance(item, (list, tuple)):
+                yield from cls.__sequence_items(item)
+            else:
+                yield item
+
+    @classmethod
+    def __sequence_integers(cls, values, bits=0):
+        """Yield integers that may not fit the target precision, without reading datasets."""
+        limit = 1 << bits
+        for item in cls.__sequence_items(values):
+            if isinstance(item, (int, np.integer)):
+                yield int(item)
+            elif is_array_like(item) and item.dtype.kind in 'iu':
+                if np.iinfo(item.dtype).bits <= bits:
+                    continue
+                if not isinstance(item, np.ndarray) or isinstance(item, np.memmap):
+                    raise ValueError("Cannot verify integer precision without reading array data. "
+                                     "Please specify a common dtype.")
+                if not item.size or (bits and int(item.min()) >= -limit and int(item.max()) <= limit):
+                    continue
+                yield from map(int, item.flat)
+
+    @classmethod
+    def __infer_sequence_dtype(cls, spec, values):
+        """Promote mixed numeric types without stacking a list of arrays in memory."""
+        types = set(map(type, values))
+        if not all(issubclass(t, (int, float, str, bytes, np.generic)) for t in types):
+            types = {item.dtype.type if is_array_like(item) else type(item)
+                     for item in cls.__sequence_items(values)}
+        if len(types) < 2:
+            return cls.__check_edgecases(spec, values[0])[1]
+        kinds = {np.dtype(t).kind for t in types}
+        if (('b' in kinds and len(kinds) > 1)
+                or (kinds.intersection('iuf') and (kinds.intersection('UST') or type(None) in types))):
+            names = ', '.join(sorted(t.__name__ for t in types))
+            raise ValueError(f"Cannot infer a common dtype for mixed types: {names}.")
+        if not kinds <= set('iuf'):
+            return cls.__check_edgecases(spec, values[0])[1]
+
+        dtype = np.result_type(*types)
+        if dtype.kind != 'f' or not kinds.intersection('iu'):
+            return dtype.type
+        # NumPy promotes uint64 and signed integers to float64. Prefer an
+        # integer type when all values fit in it, even above 2**53.
+        if 'f' not in kinds:
+            if all(i >= 0 for i in cls.__sequence_integers(values)):
+                return np.uint64
+            if all(i <= np.iinfo(np.int64).max for i in cls.__sequence_integers(values)):
+                return np.int64
+            raise ValueError("Cannot represent all values in a single integer dtype.")
+
+        bits = np.finfo(dtype).nmant + 1
+        limit = 1 << bits
+        if types == {int, float}:
+            integers = (x for x in values if type(x) is int)
+        else:
+            integers = cls.__sequence_integers(values, bits)
+        for item in integers:
+            if abs(item) > limit and int(dtype.type(item)) != item:
+                raise ValueError(f"Cannot represent all integer values exactly as {dtype}.")
+        return dtype.type
+
+    @classmethod
     def __check_edgecases(cls, spec, value):  # noqa: C901
         """
         Check edge cases in converting data to a dtype
@@ -435,7 +500,7 @@ class ObjectMapper(metaclass=ExtenderMeta):
                 if len(value) == 0:
                     msg = "Cannot infer dtype of empty list or tuple. Please use numpy array with specified dtype."
                     raise ValueError(msg)
-                return value, cls.__check_edgecases(spec, value[0])[1]  # infer dtype from first element
+                return value, cls.__infer_sequence_dtype(spec, value)
             ret_dtype = type(value)
             if spec.dtype == 'numeric':
                 cls.__check_convert_numeric(ret_dtype)

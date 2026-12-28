@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed loss of fractions and integer overflow when writing mixed numeric lists to a `DynamicTable` column without a specified dtype. The inferred dtype now accounts for all rows. Incompatible types raise an error instead of silently changing values. @zaydiscold
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed

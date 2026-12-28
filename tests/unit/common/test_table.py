@@ -1389,6 +1389,17 @@ class TestDynamicTableRoundTrip(H5RoundTripMixin, TestCase):
             table[5]
 
 
+class TestMixedNumericColumnRoundTrip(H5RoundTripMixin, TestCase):
+
+    def setUpContainer(self):
+        table = DynamicTable(name='table0', description='an example table')
+        table.add_column(name='time', description='elapsed time')
+        table.add_column(name='count', description='event count')
+        table.add_row(time=1, count=np.uint8(3))
+        table.add_row(time=2.7, count=np.uint16(770))
+        return table
+
+
 class TestEmptyDynamicTableRoundTrip(H5RoundTripMixin, TestCase):
     """Test roundtripping a DynamicTable with no rows and no columns."""
 
