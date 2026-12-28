@@ -517,6 +517,58 @@ class TestConvertDtype(TestCase):
         self.assertIs(ret, value)
         self.assertEqual(ret_dtype, 'utf8')
 
+    def test_infer_mixed_numeric_sequence(self):
+        for dtype in (None, 'numeric'):
+            spec = DatasetSpec('an example dataset', dtype, name='data')
+            for data, expected in (
+                ([1, 2.7], np.float64),
+                ((np.uint8(1), np.uint16(770)), np.uint16),
+                ([np.array([1], dtype='u1'), np.array([410], dtype='u2')], np.uint16),
+                ([np.ma.array([1], dtype='u1'), np.ma.array([410], dtype='u2')], np.uint16),
+                ([[1, 2], [2.5, 3.5]], np.float64),
+                ([np.uint64(2**63 + 3), np.int64(1)], np.uint64),
+                ([np.uint64(2**63 - 1), np.int64(-1)], np.int64),
+                ([np.array([2**60]), np.array([1.5])], np.float64),
+            ):
+                for values in (data, data[::-1]):
+                    with self.subTest(dtype=dtype, values=values):
+                        result, inferred = ObjectMapper.convert_dtype(spec, values)
+                        self.assertIs(result, values)
+                        self.assertIs(inferred, expected)
+
+    def test_reject_incompatible_sequences(self):
+        spec = DatasetSpec('an example dataset', None, name='data')
+        for data, expected in (([True, 1.5], 'bool, float'),
+                               ([True, "yes", False, "no"], 'bool, str'),
+                               ([True, np.nan, False], 'bool, float'),
+                               ([1.0, 2**53 + 1, None], 'NoneType, float, int'),
+                               ([1, "two"], 'int, str')):
+            for values in (data, data[::-1]):
+                with self.subTest(values=values):
+                    with self.assertRaisesRegex(ValueError, expected):
+                        ObjectMapper.convert_dtype(spec, values)
+
+    def test_infer_numeric_sequence_precision(self):
+        spec = DatasetSpec('an example dataset', None, name='data')
+        for values in ([2**53 + 1, 1.5],
+                       [np.array([2**63 - 1]), np.array([1.5])],
+                       [np.array([2**64 - 1], dtype='u8'), np.array([1.5])],
+                       [np.uint64(2**63), -1]):
+            with self.subTest(values=values):
+                with self.assertRaisesRegex(ValueError, "Cannot represent"):
+                    ObjectMapper.convert_dtype(spec, values)
+
+    def test_infer_array_sequence_from_metadata(self):
+        spec = DatasetSpec('an example dataset', None, name='data')
+        with h5py.File('sequences.h5', 'w', driver='core', backing_store=False) as f:
+            small = f.create_dataset('small', shape=(2,), dtype='u1')
+            wide = f.create_dataset('wide', shape=(2,), dtype='u2')
+            self.assertIs(ObjectMapper.convert_dtype(spec, [small, wide])[1], np.uint16)
+            ids = f.create_dataset('ids', shape=(2,), dtype='u8')
+            real = f.create_dataset('real', shape=(2,), dtype='f8')
+            with self.assertRaisesRegex(ValueError, "Cannot verify"):
+                ObjectMapper.convert_dtype(spec, [ids, real])
+
     def test_numeric_spec(self):
         spec_type = 'numeric'
         spec = DatasetSpec('an example dataset', spec_type, name='data')
