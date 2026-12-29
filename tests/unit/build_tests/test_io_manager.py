@@ -6,11 +6,12 @@ from copy import copy
 
 from hdmf.build import GroupBuilder, DatasetBuilder, ObjectMapper, BuildManager, TypeMap, ContainerConfigurationError
 from hdmf.build.manager import TypeSource
+from hdmf.container import Container
 from hdmf.spec import GroupSpec, AttributeSpec, DatasetSpec, SpecCatalog, SpecNamespace, NamespaceCatalog
 from hdmf.spec.spec import ZERO_OR_MANY
 from hdmf.testing import TestCase
 
-from tests.unit.helpers.utils import Foo, FooBucket, CORE_NAMESPACE, create_load_namespace_yaml
+from tests.unit.helpers.utils import Foo, FooBucket, CORE_NAMESPACE, create_load_namespace_yaml, create_test_type_map
 
 
 class FooMapper(ObjectMapper):
@@ -941,3 +942,70 @@ class TestRegisterContainerTypeCrossNamespace(TestCase):
 # TODO:
 class TestWildCardNamedSpecs(TestCase):
     pass
+
+
+class TestBuildClassNotInTypeMap(TestCase):
+    """Test building a container whose class is registered to a data type, but not in the TypeMap of the manager."""
+
+    def setUp(self):
+        class Base(Container):
+            pass
+
+        class Ext(Base):
+            pass
+
+        self.base_cls = Base
+        self.ext_cls = Ext
+        base_spec = GroupSpec(doc='A base type', data_type_def='Base')
+        ext_spec = GroupSpec(
+            doc='An extension of the base type',
+            data_type_def='Ext',
+            data_type_inc='Base',
+        )
+        # a TypeMap without the extension type, like the one held by an IO object created before the extension is loaded
+        self.type_map = create_test_type_map([base_spec], {'Base': Base})
+        self.ext_type_map = create_test_type_map([base_spec, ext_spec], {'Base': Base, 'Ext': Ext})
+
+    def test_build_new_container(self):
+        """Test that building the container raises an error instead of building it as its parent type."""
+        msg = "Cannot build Ext 'ext1' because the class .* registered to data type 'Ext' in namespace 'test_core'"
+        with self.assertRaisesRegex(ValueError, msg):
+            BuildManager(self.type_map).build(self.ext_cls(name='ext1'), source='test.h5')
+
+    def test_build_registered(self):
+        """Test that the container is built as its own type if its class is in the TypeMap."""
+        builder = BuildManager(self.ext_type_map).build(self.ext_cls(name='ext1'), source='test.h5')
+        self.assertEqual(builder.attributes['data_type'], 'Ext')
+
+    def test_build_unregistered_subclass(self):
+        """Test that a subclass that is not registered to any data type is still built as its parent type."""
+        class MyBase(self.base_cls):
+            pass
+
+        builder = BuildManager(self.type_map).build(MyBase(name='base1'), source='test.h5')
+        self.assertEqual(builder.attributes['data_type'], 'Base')
+
+    def test_build_unregistered_subclass_with_namespace(self):
+        """Test that a subclass that only has an attribute named "namespace" is still built as its parent type."""
+        class MyBase(self.base_cls):
+            namespace = 'my_namespace'
+
+        builder = BuildManager(self.type_map).build(MyBase(name='base1'), source='test.h5')
+        self.assertEqual(builder.attributes['data_type'], 'Base')
+
+    def test_build_other_class_of_same_type(self):
+        """Test that a class registered later to the data type of its parent class is still built as that type."""
+        class NewBase(self.base_cls):
+            pass
+
+        type_map = copy(self.type_map)  # like the TypeMap held by an IO object
+        self.type_map.register_container_type(CORE_NAMESPACE, 'Base', NewBase)
+        builder = BuildManager(type_map).build(NewBase(name='base1'), source='test.h5')
+        self.assertEqual(builder.attributes['data_type'], 'Base')
+
+    def test_build_container_from_other_source(self):
+        """Test that a container that already has a source, e.g., the target of an external link, is still built."""
+        ext = self.ext_cls(name='ext1')
+        ext.container_source = 'other.h5'
+        builder = BuildManager(self.type_map).build(ext)
+        self.assertEqual(builder.source, 'other.h5')
