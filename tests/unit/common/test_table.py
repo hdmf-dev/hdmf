@@ -1905,6 +1905,22 @@ class DynamicTableRegionRoundTrip(H5RoundTripMixin, TestCase):
         self.assertIs(rec, mc.containers['target_table']['qux'])
 
 
+class TestDynamicTableRegionNoTable(TestCase):
+    """Test adding a table with a DynamicTableRegion to a parent before the target table of the region is set."""
+
+    def test_set_parent_before_table(self):
+        target = DynamicTable(name='target', description='desc', id=[0, 1])
+        table = DynamicTable(name='table', description='desc')
+        table.add_column(name='region', description='region column', table=True)
+        container = SimpleMultiContainer(name='container', containers=[table, target])
+        self.assertIs(table.parent, container)
+
+        table['region'].table = target
+        table.add_row(region=1)
+        self.assertIs(table['region'].table, target)
+        self.assertListEqual(table['region'].data, [1])
+
+
 class TestElementIdentifiers(TestCase):
 
     def setUp(self):
