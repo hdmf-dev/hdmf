@@ -6,6 +6,7 @@ import warnings
 import weakref
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 import shutil
 import tempfile
 from glob import glob
@@ -4007,6 +4008,45 @@ class TestWriteHDF5withZarrInput(TestCase):
         self.assertEqual(h5py.check_dtype(vlen=dset.dtype), bytes)  # check that the dtype is bytes
         self.assertTupleEqual(dset.shape, (2,))
         np.testing.assert_array_equal(dset[:].astype(bytes), zarr_data[:])
+
+    def test_write_zarr_dataset_chunks(self):
+        """Test that the chunk shape of a zarr array is kept, unless the array is stored as one chunk."""
+        cases = (
+            # zarr shape, zarr chunks, expected HDF5 chunks
+            ((50, 4), (10, 2), (10, 2)),
+            ((50, 4), (10, 100), (10, 4)),  # HDF5 chunks cannot be larger than the dataset
+            ((50, 4), (50, 4), None),
+            ((50, 4), (100, 100), None),
+            ((0, 4), (10, 2), None),
+        )
+        with HDF5IO(self.path, mode='w') as io:
+            for i, (shape, chunks, expected) in enumerate(cases):
+                with self.subTest(shape=shape, chunks=chunks):
+                    data = np.arange(np.prod(shape)).reshape(shape)
+                    zarr_data = zarr.create_array(os.path.join(self.zarr_path, str(i)), shape=shape, chunks=chunks,
+                                                  dtype=data.dtype)
+                    zarr_data[...] = data
+                    io.write_dataset(io._file, DatasetBuilder(f'test_dataset{i}', zarr_data))
+                    dset = io._file[f'test_dataset{i}']
+                    self.assertEqual(dset.chunks, expected)
+                    np.testing.assert_array_equal(dset[:], data)
+
+    def test_write_zarr_dataset_chunks_too_large(self):
+        """Test that the chunk shape of a zarr array is ignored if the chunks are too large for HDF5."""
+        zarr_data = zarr.create_array(self.zarr_path, shape=(50,), chunks=(10,), dtype='int64')
+        with HDF5IO(self.path, mode='w') as io:
+            for max_nbytes, expected in ((80, (10,)), (79, None)):
+                with self.subTest(max_nbytes=max_nbytes):
+                    with patch('hdmf.backends.hdf5.h5tools.MAX_CHUNK_NBYTES', max_nbytes):
+                        io.write_dataset(io._file, DatasetBuilder(f'test_dataset{max_nbytes}', zarr_data))
+                    self.assertEqual(io._file[f'test_dataset{max_nbytes}'].chunks, expected)
+
+    def test_write_zarr_dataset_chunks_override(self):
+        """Test that a chunk shape set with H5DataIO takes precedence over the one of the zarr array."""
+        zarr_data = zarr.create_array(self.zarr_path, shape=(50,), chunks=(10,), dtype='int64')
+        with HDF5IO(self.path, mode='w') as io:
+            io.write_dataset(io._file, DatasetBuilder('test_dataset', H5DataIO(zarr_data, chunks=(25,))))
+            self.assertEqual(io._file['test_dataset'].chunks, (25,))
 
     def test_write_zarr_dataset_compress_gzip(self):
         base_data = np.arange(50).astype('float32')
