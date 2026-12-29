@@ -6,6 +6,7 @@ cross-namespace resolution capabilities.
 """
 
 import os
+import re
 from pathlib import Path
 import tempfile
 import json
@@ -1151,6 +1152,75 @@ class TestNamespaceCatalogResolution(TestCase):
             yaml_obj.dump(json.loads(json.dumps(ns_file_dict)), f)
 
         return str(ns_path)
+
+    def check_incompatible_extension(self, base_specs, ext_spec, msg):
+        """Test that loading an incompatible extension warns, and that strict resolution raises the same message.
+
+        Returns the spec of the extension type loaded with a warning.
+        """
+        base_path = self.create_test_namespace("base", base_specs)
+        ext_path = self.create_test_namespace("ext", [ext_spec], dependencies=["base"])
+
+        with self.assertWarnsRegex(UserWarning, re.escape(msg)):
+            self.ns_catalog.load_namespaces(base_path)
+            self.ns_catalog.load_namespaces(ext_path)
+
+        strict_catalog = NamespaceCatalog()
+        strict_catalog.load_namespaces(base_path)
+        strict_catalog.load_namespaces(ext_path, resolve=False)
+        with self.assertRaisesWith(ValueError, msg):
+            strict_catalog.resolve_all_specs()
+
+        return self.ns_catalog.get_spec("ext", ext_spec.data_type_def)
+
+    def test_load_namespaces_incompatible_data_type(self):
+        """Test that an extension whose subspec is not a child type of the type in a newer base schema is loaded."""
+        base_specs = [
+            GroupSpec(data_type_def="Table", doc="A table", attributes=[AttributeSpec("a", "An attribute", "text")]),
+            GroupSpec(data_type_def="SpecialTable", data_type_inc="Table", doc="A special table"),
+            GroupSpec(data_type_def="File", doc="A file", attributes=[AttributeSpec("version", "A version", "text")],
+                      groups=[GroupSpec(name="electrodes", data_type_inc="SpecialTable", doc="A SpecialTable"),
+                              GroupSpec(name="z_other", data_type_inc="Table", doc="Another table")]),
+        ]
+        ext_spec = GroupSpec(data_type_def="ExtFile", data_type_inc="File", doc="An extended file",
+                             groups=[GroupSpec(name="electrodes", data_type_inc="Table", doc="A Table")])
+        msg = ("Cannot resolve included group spec 'electrodes' with data_type_inc 'SpecialTable' because a group spec "
+               "with the same name already exists with data_type_inc 'Table', and data type 'Table' is not a child "
+               "type of data type 'SpecialTable'.")
+
+        spec = self.check_incompatible_extension(base_specs, ext_spec, msg)
+        # the declaration of the extension is kept and resolved, and the other fields are inherited
+        self.assertEqual(spec.get_group("electrodes").data_type_inc, "Table")
+        self.assertEqual(spec.get_group("electrodes").get_attribute("a").dtype, "text")
+        self.assertTrue(spec.is_overridden_group("electrodes"))
+        self.assertEqual(spec.get_group("z_other").data_type_inc, "Table")
+        self.assertEqual(spec.get_attribute("version").dtype, "text")
+
+    def test_load_namespaces_incompatible_dtype_and_shape(self):
+        """Test that an extension that declares an incompatible dtype or shape is loaded."""
+        for base_kwargs, ext_kwargs, msg in (
+            (dict(dtype="float64"), dict(dtype="float"), "Cannot extend float64 to float"),
+            (dict(dtype="int", shape=[None]), dict(dtype="int", shape=[None, 3]),
+             "Cannot extend shape [None] to [None, 3]"),
+            (dict(dtype=[DtypeSpec("x", "x", "int")]), dict(dtype="int"),
+             "Cannot extend compound data type to simple data type"),
+            (dict(dtype="int"), dict(dtype=[DtypeSpec("x", "x", "int")]),
+             "Cannot extend simple data type to compound data type"),
+            (dict(dtype=[DtypeSpec("x", "x", "int64")]), dict(dtype=[DtypeSpec("x", "x", "int")]),
+             "Cannot extend int64 to int"),
+        ):
+            with self.subTest(msg=msg):
+                self.ns_catalog = NamespaceCatalog()
+                attr = AttributeSpec("unit", "A unit", "text")
+                base_spec = GroupSpec(data_type_def="Series", doc="A series", datasets=[
+                    DatasetSpec(name="data", doc="Data", attributes=[attr], **base_kwargs)])
+                ext_spec = GroupSpec(data_type_def="ExtSeries", data_type_inc="Series", doc="An extended series",
+                                     datasets=[DatasetSpec(name="data", doc="Extended data", **ext_kwargs)])
+
+                dataset_spec = self.check_incompatible_extension([base_spec], ext_spec, msg).get_dataset("data")
+                self.assertEqual(dataset_spec.dtype, ext_kwargs["dtype"])
+                self.assertEqual(dataset_spec.shape, ext_kwargs.get("shape"))
+                self.assertEqual(dataset_spec.get_attribute("unit").dtype, "text")
 
     def test_resolve_all_specs_simple(self):
         """Test NamespaceCatalog.resolve_all_specs with simple inheritance."""

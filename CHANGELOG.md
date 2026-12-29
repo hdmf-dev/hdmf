@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed reading a file whose cached extension specs are not compatible with the specs that they extend, e.g., when a newer version of the core schema restricts the type of a group. `NamespaceCatalog.load_namespaces` now warns and keeps the declaration of the extension instead of raising `ValueError`. `NamespaceCatalog.resolve_all_specs` still raises. @AxelNoun [#NNNN](https://github.com/hdmf-dev/hdmf/pull/NNNN)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed

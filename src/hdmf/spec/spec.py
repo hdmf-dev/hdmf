@@ -124,9 +124,18 @@ def _is_sub_dtype(new: "str | RefSpec", orig: "str | RefSpec"):
         return DtypeHelper.is_allowed_dtype(new, orig)
 
 
+def _handle_incompatible_spec(spec: "Spec", msg: str, strict: bool):
+    """Raise a ValueError if strict, otherwise warn that the declaration in the given spec is used as is."""
+    if strict:
+        raise ValueError(msg)
+    warn(f"The declaration of '{spec.path}' is used although it is not compatible with the spec that it extends: {msg}",
+         UserWarning, stacklevel=2)
+
+
 def _resolve_inc_spec_dtype(
         spec: "AttributeSpec | DatasetSpec",
-        inc_spec: "AttributeSpec | DatasetSpec"
+        inc_spec: "AttributeSpec | DatasetSpec",
+        strict: bool = True
     ):
     if inc_spec.dtype is None:
         # nothing to include/check
@@ -142,16 +151,17 @@ def _resolve_inc_spec_dtype(
         # spec is a simple dtype. make sure it is a subtype of the included spec dtype
         if isinstance(inc_spec.dtype, list):
             msg = 'Cannot extend compound data type to simple data type'
-            raise ValueError(msg)
-        if not _is_sub_dtype(spec.dtype, inc_spec.dtype):
+            _handle_incompatible_spec(spec, msg, strict)
+        elif not _is_sub_dtype(spec.dtype, inc_spec.dtype):
             msg = f'Cannot extend {str(inc_spec.dtype)} to {str(spec.dtype)}'
-            raise ValueError(msg)
+            _handle_incompatible_spec(spec, msg, strict)
         return
 
     # spec is a compound dtype. make sure it is a subtype of the included spec dtype
     if not isinstance(inc_spec.dtype, list):
         msg = 'Cannot extend simple data type to compound data type'
-        raise ValueError(msg)
+        _handle_incompatible_spec(spec, msg, strict)
+        return
     inc_spec_order = OrderedDict()
     for dt in inc_spec.dtype:
         inc_spec_order[dt['name']] = dt
@@ -164,7 +174,7 @@ def _resolve_inc_spec_dtype(
             new_sub_dtype = dt.dtype
             if not _is_sub_dtype(new_sub_dtype, inc_sub_dtype):
                 msg = f'Cannot extend {str(inc_sub_dtype)} to {str(new_sub_dtype)}'
-                raise ValueError(msg)
+                _handle_incompatible_spec(spec, msg, strict)
         # TODO do we want to disallow adding columns? (if name not in inc_spec_order)
         # add/replace the new spec
         inc_spec_order[name] = dt
@@ -173,7 +183,8 @@ def _resolve_inc_spec_dtype(
 
 def _resolve_inc_spec_shape(
         spec: "AttributeSpec | DatasetSpec",
-        inc_spec: "AttributeSpec | DatasetSpec"
+        inc_spec: "AttributeSpec | DatasetSpec",
+        strict: bool = True
     ):
     if inc_spec.shape is None:
         # nothing to include/check
@@ -187,12 +198,13 @@ def _resolve_inc_spec_shape(
     # both inc_spec and self have shape defined
     if len(spec.shape) > len(inc_spec.shape):
         msg = f"Cannot extend shape {str(inc_spec.shape)} to {str(spec.shape)}"
-        raise ValueError(msg)
+        _handle_incompatible_spec(spec, msg, strict)
     # TODO: make sure the new shape is a subset of the included shape
 
 def _resolve_inc_spec_dims(
         spec: "AttributeSpec | DatasetSpec",
-        inc_spec: "AttributeSpec | DatasetSpec"
+        inc_spec: "AttributeSpec | DatasetSpec",
+        strict: bool = True
     ):
     # NOTE: In theory, the shape check above and shape & dims consistency check will catch all issues with dims
     # before this function is called
@@ -206,7 +218,8 @@ def _resolve_inc_spec_dims(
         return
 
     # both inc_spec and spec have dims defined
-    if len(spec.dims) > len(inc_spec.dims):  # pragma: no cover
+    # if not strict, the incompatibility has already been reported for the shape
+    if strict and len(spec.dims) > len(inc_spec.dims):  # pragma: no cover
         msg = f"Cannot extend dims {str(inc_spec.dims)} to {str(spec.dims)}"
         raise ValueError(msg)
     # TODO: make sure the new dims is a subset of the included dims
@@ -583,6 +596,10 @@ class BaseStorageSpec(Spec):
         return self.quantity not in (ZERO_OR_ONE, ZERO_OR_MANY)
 
     def resolve_inc_spec(self, inc_spec: 'BaseStorageSpec', namespace: 'SpecNamespace'):
+        """Add the fields of the inc_spec to this spec. Raise a ValueError if they are not compatible."""
+        self._resolve_inc_spec(inc_spec, namespace, strict=True)
+
+    def _resolve_inc_spec(self, inc_spec: 'BaseStorageSpec', namespace: 'SpecNamespace', strict: bool):
         """Add attributes from the inc_spec to this spec and track which attributes are new and overridden.
 
         Parameters
@@ -591,6 +608,9 @@ class BaseStorageSpec(Spec):
             The BaseStorageSpec to inherit from
         namespace : SpecNamespace
             The namespace containing the specs - this is unused here
+        strict : bool
+            Whether to raise a ValueError if this spec is not compatible with the inc_spec. If False, warn instead and
+            keep the declaration of this spec.
         """
         self.__data_type_inc_resolved = inc_spec
         for inc_spec_attribute in inc_spec.attributes:
@@ -598,9 +618,9 @@ class BaseStorageSpec(Spec):
             if inc_spec_attribute.name in self.__attributes:
                 self.__overridden_attributes.add(inc_spec_attribute.name)
                 new_attribute = self.__attributes[inc_spec_attribute.name]
-                _resolve_inc_spec_dtype(new_attribute, inc_spec_attribute)
-                _resolve_inc_spec_shape(new_attribute, inc_spec_attribute)
-                _resolve_inc_spec_dims(new_attribute, inc_spec_attribute)
+                _resolve_inc_spec_dtype(new_attribute, inc_spec_attribute, strict)
+                _resolve_inc_spec_shape(new_attribute, inc_spec_attribute, strict)
+                _resolve_inc_spec_dims(new_attribute, inc_spec_attribute, strict)
                 _resolve_inc_spec_value(new_attribute, inc_spec_attribute)
             else:
                 # TODO: would be nice to have inherited attributes come before new attributes in the attributes list
@@ -928,7 +948,7 @@ class DatasetSpec(BaseStorageSpec):
                 raise ValueError("quantity %s invalid for spec with fixed name. Valid values are: %s" %
                                  (self.quantity, str(valid_quant_vals)))
 
-    def resolve_inc_spec(self, inc_spec: 'DatasetSpec', namespace: 'SpecNamespace'):
+    def _resolve_inc_spec(self, inc_spec: 'DatasetSpec', namespace: 'SpecNamespace', strict: bool):
         """Add fields and attributes from the inc_spec to this spec.
 
         Parameters
@@ -937,14 +957,17 @@ class DatasetSpec(BaseStorageSpec):
             The DatasetSpec to inherit from
         namespace : SpecNamespace
             The namespace containing the specs - this is unused here
+        strict : bool
+            Whether to raise a ValueError if this spec is not compatible with the inc_spec. If False, warn instead and
+            keep the declaration of this spec.
         """
         if not isinstance(inc_spec, DatasetSpec):  # TODO: replace with Pydantic type checking
             raise TypeError("Cannot resolve included spec: expected DatasetSpec, got %s" % type(inc_spec))
-        _resolve_inc_spec_dtype(self, inc_spec)
-        _resolve_inc_spec_shape(self, inc_spec)
-        _resolve_inc_spec_dims(self, inc_spec)
+        _resolve_inc_spec_dtype(self, inc_spec, strict)
+        _resolve_inc_spec_shape(self, inc_spec, strict)
+        _resolve_inc_spec_dims(self, inc_spec, strict)
         _resolve_inc_spec_value(self, inc_spec)
-        super().resolve_inc_spec(inc_spec, namespace)
+        super()._resolve_inc_spec(inc_spec, namespace, strict)
 
     @property
     def dims(self):
@@ -1100,7 +1123,7 @@ class GroupSpec(BaseStorageSpec):
         self.__overridden_groups = set()
         super().__init__(doc, **kwargs)
 
-    def resolve_inc_spec(self, inc_spec: 'GroupSpec', namespace: 'SpecNamespace'):  # noqa: C901
+    def _resolve_inc_spec(self, inc_spec: 'GroupSpec', namespace: 'SpecNamespace', strict: bool):  # noqa: C901
         """Add groups, datasets, links, and attributes from the inc_spec to this spec and track which ones are new and
         overridden.
 
@@ -1113,6 +1136,9 @@ class GroupSpec(BaseStorageSpec):
             The GroupSpec to inherit from
         namespace : SpecNamespace
             The namespace containing the specs
+        strict : bool
+            Whether to raise a ValueError if this spec is not compatible with the inc_spec. If False, warn instead and
+            keep the declaration of this spec.
         """
         if not isinstance(inc_spec, GroupSpec):  # TODO: replace with Pydantic type checking
             raise TypeError("Cannot resolve included spec: expected GroupSpec, got %s" % type(inc_spec))
@@ -1137,12 +1163,14 @@ class GroupSpec(BaseStorageSpec):
                            "is not a child type of data type '%s'."
                            % (dataset.name, dataset.data_type_inc, self.__datasets[dataset.name].data_type_inc,
                               self.__datasets[dataset.name].data_type_inc, dataset.data_type_inc))
-                    raise ValueError(msg)
+                    _handle_incompatible_spec(self.__datasets[dataset.name], msg, strict)
+                    self.__overridden_datasets.add(dataset.name)
+                    continue
 
                 # if the included dataset spec was added earlier during resolution, don't add it again
                 # but resolve the spec using the included dataset spec - the included spec may contain
                 # properties not specified in the version of this spec added earlier during resolution
-                self.__datasets[dataset.name].resolve_inc_spec(dataset, namespace)
+                self.__datasets[dataset.name]._resolve_inc_spec(dataset, namespace, strict)
                 self.__overridden_datasets.add(dataset.name)
             else:
                 self.set_dataset(dataset)
@@ -1165,12 +1193,14 @@ class GroupSpec(BaseStorageSpec):
                            "is not a child type of data type '%s'."
                            % (group.name, group.data_type_inc, self.__groups[group.name].data_type_inc,
                               self.__groups[group.name].data_type_inc, group.data_type_inc))
-                    raise ValueError(msg)
+                    _handle_incompatible_spec(self.__groups[group.name], msg, strict)
+                    self.__overridden_groups.add(group.name)
+                    continue
 
                 # if the included group spec was added earlier during resolution, don't add it again
                 # but resolve the spec using the included group spec - the included spec may contain
                 # properties not specified in the version of this spec added earlier during resolution
-                self.__groups[group.name].resolve_inc_spec(group, namespace)
+                self.__groups[group.name]._resolve_inc_spec(group, namespace, strict)
                 self.__overridden_groups.add(group.name)
             else:
                 self.set_group(group)
@@ -1208,7 +1238,7 @@ class GroupSpec(BaseStorageSpec):
                     (isinstance(existing_dt_spec, list) or existing_dt_spec.name is not None) and
                     link_spec.name is None):
                 self.set_link(link_spec)
-        super().resolve_inc_spec(inc_spec, namespace)
+        super()._resolve_inc_spec(inc_spec, namespace, strict)
 
     @docval({'name': 'name', 'type': str, 'doc': 'the name of the dataset'},
             raises="ValueError, if 'name' is not part of this spec")
