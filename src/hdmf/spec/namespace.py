@@ -494,18 +494,28 @@ class NamespaceCatalog:
         subspec-level includes (merging included type fields into subspecs). It uses a recursive
         depth-first approach with cycle detection to handle containment cycles (e.g., DynamicTable
         contains MeaningsTable, MeaningsTable extends DynamicTable).
+
+        A ValueError is raised if a spec is not compatible with the spec that it extends.
+        """
+        self.__resolve_all_specs(strict=True)
+
+    def __resolve_all_specs(self, strict: bool) -> None:
+        """Resolve all specs in all namespaces in the catalog.
+
+        If not strict, warn instead of raising an error if a spec is not compatible with the spec that it extends, and
+        keep the declaration of the extending spec.
         """
         for namespace in self.__namespaces.values():
-            self.__resolve_namespace_specs(namespace)
+            self.__resolve_namespace_specs(namespace, strict)
 
-    def __resolve_namespace_specs(self, namespace: SpecNamespace) -> None:
+    def __resolve_namespace_specs(self, namespace: SpecNamespace, strict: bool) -> None:
         """Resolve all specs in the given namespace using recursive DFS."""
         resolved = set()
         in_progress = set()
         for type_name in namespace.catalog.get_registered_types():
-            self.__resolve_type_and_deps(type_name, namespace, resolved, in_progress)
+            self.__resolve_type_and_deps(type_name, namespace, resolved, in_progress, strict)
 
-    def __resolve_type_and_deps(self, type_name, namespace, resolved, in_progress):
+    def __resolve_type_and_deps(self, type_name, namespace, resolved, in_progress, strict):
         """Resolve a type and all its dependencies recursively.
 
         Parameters
@@ -518,6 +528,8 @@ class NamespaceCatalog:
             Set of type names that have been fully resolved
         in_progress : set
             Set of type names currently being resolved (for cycle detection)
+        strict : bool
+            Whether to raise an error, instead of warning, if a spec is not compatible with the spec that it extends
         """
         if type_name in resolved:
             return
@@ -541,7 +553,7 @@ class NamespaceCatalog:
 
         # 1. Resolve parent type first
         if spec.data_type_inc is not None:
-            self.__resolve_type_and_deps(spec.data_type_inc, namespace, resolved, in_progress)
+            self.__resolve_type_and_deps(spec.data_type_inc, namespace, resolved, in_progress, strict)
 
         # 2. Resolve this type's inc_spec if not already done
         if spec.data_type_inc is not None and not spec.inc_spec_resolved:
@@ -550,17 +562,17 @@ class NamespaceCatalog:
                 raise ValueError(
                     "No specification for '%s' in namespace '%s'" % (spec.data_type_inc, namespace.name)
                 )
-            spec.resolve_inc_spec(parent_spec, namespace)
+            spec._resolve_inc_spec(parent_spec, namespace, strict)
 
         # 3. Resolve subspecs (datasets and groups with data_type_inc)
         if isinstance(spec, GroupSpec):
-            self.__resolve_subspecs(spec, namespace, resolved, in_progress)
+            self.__resolve_subspecs(spec, namespace, resolved, in_progress, strict)
 
         spec.resolved = True
         in_progress.discard(type_name)
         resolved.add(type_name)
 
-    def __resolve_subspecs(self, spec, namespace, resolved, in_progress):
+    def __resolve_subspecs(self, spec, namespace, resolved, in_progress, strict):
         """Resolve all subspecs of the given GroupSpec.
 
         This handles subspecs that have data_type_inc (both with and without data_type_def).
@@ -576,13 +588,13 @@ class NamespaceCatalog:
                     subspec.resolved = True
                     continue
                 # Ensure the included type is resolved first
-                self.__resolve_type_and_deps(subspec.data_type_inc, namespace, resolved, in_progress)
+                self.__resolve_type_and_deps(subspec.data_type_inc, namespace, resolved, in_progress, strict)
                 inc_type_spec = namespace.catalog.get_spec(subspec.data_type_inc)
                 if inc_type_spec is None:
                     raise ValueError(
                         "No specification for '%s' in namespace '%s'" % (subspec.data_type_inc, namespace.name)
                     )
-                subspec.resolve_inc_spec(inc_type_spec, namespace)
+                subspec._resolve_inc_spec(inc_type_spec, namespace, strict)
             subspec.resolved = True
 
             # No need to recurse into subspecs. We only resolve the direct children of
@@ -767,7 +779,9 @@ class NamespaceCatalog:
             self.__included_specs[ns_path_key] = ret
 
         if resolve:
-            self.resolve_all_specs()
+            # The loaded specs may be cached in a file and cannot be changed, so an incompatibility between an extension
+            # and the specs that it extends, e.g., from a newer version of the core namespace, must not prevent reading
+            self.__resolve_all_specs(strict=False)
 
         # warn if there are any ignored namespaces
         if ignored_namespaces:
