@@ -3,7 +3,7 @@
 ## HDMF 6.3.1 (Upcoming)
 
 ### Fixed
-- Fixed `AttributeError` when adding a `DynamicTable` to a parent before the target table of its `DynamicTableRegion` column is set. @AxelNoun [#NNNN](https://github.com/hdmf-dev/hdmf/pull/NNNN)
+- Fixed `AttributeError` when adding a `DynamicTable` to a parent before the target table of its `DynamicTableRegion` column is set. @AxelNoun [#1653](https://github.com/hdmf-dev/hdmf/pull/1653)
 
 ## HDMF 6.3.0 (December 16, 2026)
 
