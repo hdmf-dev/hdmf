@@ -1,4 +1,5 @@
 import logging
+import math
 import os.path
 import warnings
 from collections import deque
@@ -31,6 +32,8 @@ H5_BINARY = special_dtype(vlen=bytes)
 H5_REF = special_dtype(ref=Reference)
 
 RDCC_NBYTES = 32*2**20  # set raw data chunk cache size = 32 MiB
+
+MAX_CHUNK_NBYTES = 2**32 - 1  # HDF5 versions before 2.0 only support chunks smaller than 4 GiB
 
 H5PY_3 = h5py.__version__.startswith('3')
 
@@ -1112,6 +1115,17 @@ class HDF5IO(HDMFIO):
             and any(self.manager.is_sub_data_type(builder, dt) for dt in expandable)
         ):
             options['io_settings']['maxshape'] = matched_spec_shape
+
+        # Keep the chunk shape of a Zarr array unless the user set one. A Zarr array that is stored as one chunk is
+        # not considered chunked. Zarr allows chunks that are larger than the array, but HDF5 does not. Chunks that are
+        # too large for HDF5 versions before 2.0 are ignored.
+        if is_zarr_array(data) and 'chunks' not in options['io_settings'] and 0 not in data.shape:
+            try:
+                zarr_chunks = tuple(min(chunk, dim) for chunk, dim in zip(data.chunks, data.shape))
+            except NotImplementedError:  # zarr v3 array with chunks of varying sizes, which HDF5 does not support
+                zarr_chunks = data.shape
+            if zarr_chunks != data.shape and math.prod(zarr_chunks) * data.dtype.itemsize <= MAX_CHUNK_NBYTES:
+                options['io_settings']['chunks'] = zarr_chunks
 
         # Ensure chunking is explicitly enabled when maxshape requires it, so that
         # compute_default_chunk_shape can replace it with appropriately-sized chunks later.
