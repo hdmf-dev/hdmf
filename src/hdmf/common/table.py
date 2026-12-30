@@ -1785,6 +1785,10 @@ class DynamicTableRegion(VectorData):
         return template
 
     def _validate_on_set_parent(self):
+        # the table may be set later, e.g., after the DynamicTableRegion was added to its parent
+        if self.table is None:
+            return super()._validate_on_set_parent()
+
         # when this DynamicTableRegion is added to a parent, check:
         # 1) if the table was read from a written file, no need to validate further
         p = self.table
