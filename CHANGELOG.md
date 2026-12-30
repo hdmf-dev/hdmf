@@ -3,7 +3,7 @@
 ## HDMF 6.3.1 (Upcoming)
 
 ### Fixed
-- Fixed `HDF5IO` not preserving the chunk shape of a Zarr array when writing it to HDF5, e.g., when exporting a Zarr file (#1287). A chunk shape set with `H5DataIO` still takes precedence, and an array stored as a single chunk, or in chunks of 4 GiB or more, is written as before. @AxelNoun [#NNNN](https://github.com/hdmf-dev/hdmf/pull/NNNN)
+- Fixed `HDF5IO` not preserving the chunk shape of a Zarr array when writing it to HDF5, e.g., when exporting a Zarr file (#1287). A chunk shape set with `H5DataIO` still takes precedence, and an array stored as a single chunk, or in chunks of 4 GiB or more, is written as before. @AxelNoun [#1651](https://github.com/hdmf-dev/hdmf/pull/1651)
 
 ## HDMF 6.3.0 (December 16, 2026)
 
