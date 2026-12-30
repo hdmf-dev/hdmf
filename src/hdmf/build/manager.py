@@ -167,6 +167,8 @@ class BuildManager:
         if root:
             self.__active_builders.clear()  # reset active builders at start of build process
         if result is None:
+            if container.container_source is None:  # the container is new, so it will be written with this TypeMap
+                self.__type_map._check_container_cls_registered(container)
             self.logger.debug("Building new %s '%s' (container_source: %s, source: %s, matched spec: %s, export: %s)"
                               % (container.__class__.__name__, container.name, repr(container.container_source),
                                  repr(source), matched_spec is not None, self.__in_export_mode))
@@ -781,6 +783,27 @@ class TypeMap:
             if ret is not def_ret:
                 return ret
         return ret
+
+    def _check_container_cls_registered(self, container):
+        """Raise an error if the container would be written as another data type than the one of its class.
+
+        This happens, e.g., if an extension is imported after the IO object, which holds a copy of the TypeMap, was
+        created. ``get_container_cls_dt`` then returns the data type of the closest registered parent class, and the
+        container would be written as that type, without the fields of its own type.
+        """
+        type_key = self.__ns_catalog.group_spec_cls.type_key()
+        for cls in container.__class__.__mro__:
+            if cls in self.__container_cls_to_ns_dt:
+                return
+            # register_container_type sets the namespace and data type as attributes of the class itself
+            namespace, data_type = cls.__dict__.get('namespace'), cls.__dict__.get(type_key)
+            if (isinstance(namespace, str) and isinstance(data_type, str) and
+                    (namespace, data_type) != self.get_container_ns_dt(container)):
+                msg = ("Cannot build %s '%s' because the class %s, registered to data type '%s' in namespace '%s', is "
+                       "not mapped to a data type in the TypeMap used for this build. If the data type is from an "
+                       "extension, load the extension and import or get its classes before creating the IO object."
+                       % (container.__class__.__name__, container.name, cls, data_type, namespace))
+                raise ValueError(msg)
 
     @docval({'name': 'namespace', 'type': str,
              'doc': 'the namespace to get the container classes for', 'default': None})

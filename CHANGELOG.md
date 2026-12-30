@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed writing a container of an extension type as its parent type, without the fields of its own type, when the extension is loaded after the IO object is created. `BuildManager.build` now raises a `ValueError` for a new container whose class is registered to a data type that is not in its `TypeMap`. @AxelNoun [#1652](https://github.com/hdmf-dev/hdmf/pull/1652)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
