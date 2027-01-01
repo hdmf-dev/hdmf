@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Documentation and tutorial enhancements
+- Clarified how to check stored values, compact identifiers and expanded URIs in the `TermSet` tutorial. @ttm [#1656](https://github.com/hdmf-dev/hdmf/pull/1656)
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed
