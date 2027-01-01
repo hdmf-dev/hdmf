@@ -41,13 +41,47 @@ to learn more about how LinkML structures their schema.
 
 1. The name of the schema is up to the user, e.g., the name could be "Species" if the term set will
    contain species terms.
-2. The prefixes will be the standardized prefix of your source, followed by the URI to the terms.
-   For example, the NCBI Taxonomy is abbreviated as NCBITaxon, and Ensemble is simply Ensemble.
-   As mentioned prior, the URI needs to be to the terms; this is to allow the URI to later be coupled
-   with the source id for the term to create a valid link to the term source page.
-3. The schema uses LinkML enumerations to list all the possible terms. To define the all the permissible
-   values, the user can define them manually in the schema, transfer them from a Google spreadsheet,
-   or pull them into the schema dynamically from a LinkML supported source.
+2. Map each prefix to the part of the term URI that precedes the local identifier.
+   Include any separator, such as a trailing ``/`` or ``#``.
+3. Use the values stored in your dataset as the keys under ``permissible_values``.
+   Give each key a ``description`` and a ``meaning`` expressed as a compact identifier.
+   You can also populate the enumeration from a spreadsheet or a dynamic source.
+
+For example, a lab records how it presents two tones using the codes ``mixed`` and
+``separate``. Save the following schema as ``beats.yaml`` to map these codes to terms
+in the SSTIM vocabulary.
+
+.. code-block:: yaml
+
+    id: https://example.org/beat-delivery
+    name: BeatDelivery
+    prefixes:
+      sstim.vocab: "https://w3id.org/sstim/vocab#"
+    enums:
+      BeatDelivery:
+        permissible_values:
+          mixed:
+            description: Both tones are mixed before playback.
+            meaning: sstim.vocab:mechanismMonauralBeat
+          separate:
+            description: One tone is presented to each ear.
+            meaning: sstim.vocab:mechanismBinauralBeat
+
+Check the stored value and the resulting URI separately. The lookup returns the compact
+identifier in ``id`` and the expanded URI in ``meaning``.
+
+.. code-block:: python
+
+    from hdmf.term_set import TermSet
+
+    beats = TermSet(term_schema_path="beats.yaml")
+    assert beats.validate(term="mixed")
+    assert not beats.validate(term="mechanismMonauralBeat")
+    assert beats["mixed"].id == "sstim.vocab:mechanismMonauralBeat"
+    assert beats["mixed"].meaning == "https://w3id.org/sstim/vocab#mechanismMonauralBeat"
+
+If you omit the trailing ``#`` from this prefix, ``mixed`` still passes validation,
+but the last assertion fails. HDMF joins the prefix URI and local identifier directly.
 
 For a clear example, please view the
 `example_term_set.yaml <https://github.com/hdmf-dev/hdmf/blob/dev/docs/gallery/example_term_set.yaml>`_
