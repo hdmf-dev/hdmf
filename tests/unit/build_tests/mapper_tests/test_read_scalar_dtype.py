@@ -58,8 +58,14 @@ class TestScalarAttributeDtype(TestCase):
 
     def test_read_python_float_as_spec_dtype(self):
         container = self._read(a_float32=0.5, a_float64=0.1)
-        self.assertTypedEqual(container.a_float32, np.float32(0.5))
+        self.assertTypedEqual(container.a_float32, np.float64(0.5))
         self.assertTypedEqual(container.a_float64, np.float64(0.1))
+
+    def test_read_python_float_for_float32_not_narrowed(self):
+        """Python floats for a float32 spec stay float64 regardless of whether they fit in float32."""
+        for value in (0.5, 30000.0, 0.195e-6, 0.1):
+            container = self._read(a_float32=value)
+            self.assertTypedEqual(container.a_float32, np.float64(value))
 
     def test_read_python_bool(self):
         container = self._read(a_bool=True)
@@ -73,9 +79,8 @@ class TestScalarAttributeDtype(TestCase):
 
     def test_read_value_that_does_not_fit_unchanged(self):
         """A value that the spec dtype cannot hold exactly is returned unchanged."""
-        container = self._read(a_int32=2**40, a_float32=0.1)
+        container = self._read(a_int32=2**40)
         self.assertTypedEqual(container.a_int32, 2**40)
-        self.assertTypedEqual(container.a_float32, 0.1)
 
     def test_read_nan_unchanged(self):
         container = self._read(a_float64=float("nan"))
