@@ -1601,14 +1601,18 @@ class ObjectMapper(metaclass=ExtenderMeta):
 
         h5py returns numeric attributes as numpy scalars, but backends that store attributes as JSON, such as Zarr,
         return Python scalars, which carry no precision. Cast those to the type the spec declares, e.g., ``3`` to
-        ``np.int64(3)`` for an ``int64`` attribute, so that a value reads the same from every backend. A value that
-        the spec dtype cannot hold exactly is returned unchanged.
+        ``np.int64(3)`` for an ``int64`` attribute, so that a value reads the same from every backend. Python floats
+        for floating-point specs are cast to ``np.float64`` rather than narrowed to ``np.float32`` to avoid losing
+        precision or depending on the value, matching what HDF5 returns. A value that the target dtype cannot hold
+        exactly is returned unchanged.
         """
         if type(value) not in (int, float, bool) or spec.shape is not None or not isinstance(spec.dtype, str):
             return value
         dtype = cls.__dtypes.get(spec.dtype)
         if not (isinstance(dtype, type) and issubclass(dtype, np.generic)):
             return value  # text, ascii, and isodatetime specs
+        if type(value) is float and np.issubdtype(dtype, np.floating):
+            dtype = np.float64
         try:
             cast = dtype(value)
         except (OverflowError, ValueError):
