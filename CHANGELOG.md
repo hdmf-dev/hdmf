@@ -1,5 +1,10 @@
 # HDMF Changelog
 
+## HDMF 6.3.1 (Upcoming)
+
+### Fixed
+- Fixed adding a row with an empty ragged value, e.g., a unit without spikes, to a `DynamicTable` read from an HDF5 file, which raised `TypeError` and left the file unreadable. Fixed `extend_data` not supporting Zarr arrays, so that rows can be added to a table with a ragged column read from Zarr. @rehaanajani
+
 ## HDMF 6.3.0 (December 16, 2026)
 
 ### Fixed

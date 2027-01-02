@@ -55,13 +55,17 @@ def extend_data(data, arg):
     """Add all the elements of the iterable arg to the end of data.
 
     :param data: The array to extend
-    :type data: list, DataIO, numpy.ndarray, h5py.Dataset
+    :type data: list, DataIO, numpy.ndarray, h5py.Dataset, zarr.Array
     """
     if isinstance(data, (list, DataIO)):
         data.extend(arg)
         return data
     elif type(data).__name__ == 'TermSetWrapper':
         data.extend(arg)
+        return data
+    elif len(arg) == 0:
+        # There is nothing to add. The dtype and shape of an empty list may not match those of data, and
+        # data[-0:] would select all of data rather than none of it.
         return data
     elif isinstance(data, np.ndarray):
         return np.concatenate((data, arg))
@@ -70,6 +74,9 @@ def extend_data(data, arg):
         shape[0] += len(arg)
         data.resize(shape)
         data[-len(arg):] = arg
+        return data
+    elif ZARR_INSTALLED and isinstance(data, ZarrArray):
+        data.append(arg, axis=0)
         return data
     else:
         msg = "Data cannot extend object of type '%s'" % type(data)
